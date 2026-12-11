@@ -1,5 +1,5 @@
 import { Fine } from './fines.service';
-import { buried, inPlay, needsSecondFrom } from './buckets';
+import { buried, countsAgainstYou, inPlay, needsSecondFrom } from './buckets';
 
 const ME = 'me';
 
@@ -51,6 +51,36 @@ describe('needsSecondFrom', () => {
 
   it('returns nothing when the viewer has no member record', () => {
     expect(needsSecondFrom([fine()], null)).toEqual([]);
+  });
+});
+
+describe('a voided fine', () => {
+  const voided = fine({ state: 'withdrawn' });
+
+  it('is out of play', () => {
+    expect(inPlay([voided])).toEqual([]);
+  });
+
+  it('is in the Graveyard instead', () => {
+    expect(buried([voided]).length).toBe(1);
+  });
+
+  it('is never offered for seconding', () => {
+    expect(needsSecondFrom([voided], ME)).toEqual([]);
+  });
+
+  it('counts against nobody', () => {
+    expect(countsAgainstYou(voided)).toBe(false);
+  });
+
+  it('leaves a live fine alone', () => {
+    expect(countsAgainstYou(fine({ state: 'valid' }))).toBe(true);
+    expect(inPlay([fine({ state: 'valid' })]).length).toBe(1);
+  });
+
+  it('treats buried and overturned the same way', () => {
+    expect(countsAgainstYou(fine({ state: 'buried' }))).toBe(false);
+    expect(countsAgainstYou(fine({ state: 'overturned' }))).toBe(false);
   });
 });
 

@@ -32,3 +32,15 @@ export function inPlay(fines: Fine[]): Fine[] {
 export function buried(fines: Fine[]): Fine[] {
   return fines.filter((f) => DEAD.includes(f.state));
 }
+
+/**
+ * Whether a fine counts against the person who received it.
+ *
+ * A fine an admin has voided, one that was buried for want of seconds, or one
+ * overturned on dispute is not a fine against anybody: it must not appear in
+ * their record, their tab or the team's totals. Only `withdrawn` is reversible,
+ * and restoring it puts the fine back into whichever state it held before.
+ */
+export function countsAgainstYou(fine: Fine): boolean {
+  return !DEAD.includes(fine.state);
+}

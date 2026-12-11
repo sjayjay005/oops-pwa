@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Comment, Fine, FinesService, Gif, rands } from '../core/fines.service';
 import { TeamService } from '../core/team.service';
 import { MediaService } from '../core/media.service';
+import { ShareService } from '../core/share.service';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
 
@@ -50,6 +51,10 @@ import { SoundService } from '../core/sound.service';
               }
             </figcaption>
           </figure>
+        }
+
+        @if (fine()!.state === 'valid' || fine()!.state === 'paid') {
+          <button class="ghost" type="button" (click)="shareFine()">{{ shareLabel() }}</button>
         }
 
         <dl class="facts">
@@ -166,6 +171,36 @@ import { SoundService } from '../core/sound.service';
         }
       </section>
 
+      <!-- An admin can take a fine off the board. Voided, not deleted: the
+           seconds and comments other people made around it stay true. -->
+      @if (isAdmin() && fine()) {
+        <section class="admin">
+          @if (fine()!.state === 'withdrawn') {
+            <p class="hint">This fine is void. It counts for nothing and is off the tab.</p>
+            <button class="ghost" type="button" (click)="restore()" [disabled]="busy()">
+              Put it back
+            </button>
+          } @else if (fine()!.state !== 'paid') {
+            @if (!voiding()) {
+              <button class="ghost" type="button" (click)="voiding.set(true)">Void this fine</button>
+            } @else {
+              <label for="vr">Why are you voiding it?</label>
+              <input id="vr" name="vr" [(ngModel)]="voidReason" [disabled]="busy()"
+                     placeholder="The team will see this" />
+              <div class="pair">
+                <button type="submit" (click)="doVoid()" [disabled]="busy() || !voidReason.trim()">
+                  Void it
+                </button>
+                <button class="ghost" type="button" (click)="voiding.set(false)">Cancel</button>
+              </div>
+              <p class="hint">
+                It stops counting straight away and drops off the tab. You can put it back.
+              </p>
+            }
+          }
+        </section>
+      }
+
       @if (error()) {
         <p class="note" role="alert">{{ error() }}</p>
       }
@@ -208,6 +243,14 @@ import { SoundService } from '../core/sound.service';
       letter-spacing: 0.08em; text-transform: uppercase; color: var(--mut); }
     .proof figcaption button { min-height: 32px; padding: 0 10px; cursor: pointer; background: none;
       border: 1px solid var(--line); color: var(--ink); font: 600 11px var(--font-display); }
+    .admin { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+      border: 1.5px solid var(--hot); }
+    .admin label { font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--mut); }
+    .admin input { min-height: 48px; padding: 0 12px; background: none; color: var(--ink);
+      border: 1.5px solid var(--line); font: 400 16px var(--font-body); }
+    .admin .pair button[type='submit'] { background: var(--hot); color: var(--bg); border: 0;
+      min-height: 48px; cursor: pointer; font: 600 15px var(--font-display); }
     .thread { display: flex; flex-direction: column; gap: 8px; }
     .thread h2 { margin: 0; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
@@ -264,6 +307,7 @@ export class FineDetail implements OnInit {
   private readonly sound = inject(SoundService);
   private readonly teams = inject(TeamService);
   private readonly media = inject(MediaService);
+  private readonly sharer = inject(ShareService);
 
   /** Bound from the route by withComponentInputBinding. */
   readonly id = input.required<string>();
@@ -282,6 +326,9 @@ export class FineDetail implements OnInit {
   readonly gifs = signal<Gif[]>([]);
   readonly pickedGif = signal<Gif | null>(null);
   readonly proofUrl = signal<string | null>(null);
+  readonly shareLabel = signal('Share this one');
+  readonly voiding = signal(false);
+  voidReason = '';
   private readonly isAdmin = signal(false);
   draft = '';
   gifQuery = '';
@@ -450,6 +497,51 @@ export class FineDetail implements OnInit {
       this.fine.set(await this.fines.fine(this.id()));
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not remove the proof.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /**
+   * RM-5: never proof, never what anybody owes, never a dispute in progress.
+   * Only a valid fine, its reason and its amount.
+   */
+  async shareFine() {
+    const f = this.fine();
+    if (!f) return;
+    const who = f.fine_offender.map((o) => o.member?.display_name ?? 'someone').join(' and ');
+    const how = await this.sharer.share(
+      `${who} copped ${this.money(f.amount_cents)} on Oops — "${f.reason}" — and it was seconded.`,
+    );
+    this.shareLabel.set(how === 'copied' ? 'Link copied' : how === 'failed' ? 'Could not share' : 'Share this one');
+    if (how === 'copied') setTimeout(() => this.shareLabel.set('Share this one'), 2500);
+  }
+
+  async doVoid() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.fines.voidFine(this.id(), this.voidReason.trim());
+      this.voiding.set(false);
+      this.voidReason = '';
+      this.fine.set(await this.fines.fine(this.id()));
+      this.sound.nope();
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not void it.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async restore() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.fines.restoreFine(this.id());
+      this.fine.set(await this.fines.fine(this.id()));
+      this.sound.seconded();
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not put it back.');
     } finally {
       this.busy.set(false);
     }

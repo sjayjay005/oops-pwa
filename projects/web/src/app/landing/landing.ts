@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ShareService } from '../core/share.service';
 import { RouterLink } from '@angular/router';
 
 /**
@@ -25,6 +26,7 @@ import { RouterLink } from '@angular/router';
         <div class="acts">
           <a class="cta" routerLink="/signin">Get started</a>
           <a class="ghost" href="#how">How it works</a>
+          <button class="ghost" type="button" (click)="invite()">{{ shareLabel() }}</button>
         </div>
         <p class="note">Free, open source, and built to run on free tiers.</p>
       </header>
@@ -149,7 +151,7 @@ import { RouterLink } from '@angular/router';
       font: 600 17px var(--font-display); letter-spacing: 0.02em; }
     .ghost { min-height: 52px; padding: 0 20px; display: inline-flex; align-items: center;
       border: 1.5px solid var(--line); color: var(--ink); text-decoration: none;
-      font: 600 17px var(--font-display); }
+      background: none; cursor: pointer; font: 600 17px var(--font-display); }
     .ghost:hover { border-color: var(--ink); }
     .note { margin: 4px 0 0; font-size: 13px; color: var(--mut); }
 
@@ -193,6 +195,17 @@ import { RouterLink } from '@angular/router';
   `,
 })
 export class Landing {
+  private readonly sharer = inject(ShareService);
+  readonly shareLabel = signal('Invite your team');
+
+  async invite() {
+    const how = await this.sharer.share(this.sharer.inviteText());
+    this.shareLabel.set(
+      how === 'copied' ? 'Link copied' : how === 'failed' ? 'Could not share' : 'Invite your team',
+    );
+    if (how === 'copied') setTimeout(() => this.shareLabel.set('Invite your team'), 2500);
+  }
+
   /** The default six. A team can change the amounts once it is running. */
   readonly fines = signal([
     { name: 'Eish', amount: 'R5', note: 'A small slip' },

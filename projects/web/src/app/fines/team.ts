@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CommonFine, FineType, FinesService, Member } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
+import { ShareService } from '../core/share.service';
 import { Meeting, THEMES, Team, TeamService, Theme } from '../core/team.service';
 import { SupabaseService } from '../core/supabase.service';
 import { PhoneField } from '../core/phone-field';
@@ -51,6 +52,8 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
             They join straight away. Their fines link up the first time they sign in with
             that number.
           </p>
+          <button class="save" type="button" (click)="invite()">{{ shareLabel() }}</button>
+          <p class="hint">Sends the link and a line about how it works. No numbers, no fines.</p>
         </section>
 
         <section>
@@ -260,6 +263,7 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
 export class TeamScreen {
   private readonly teams = inject(TeamService);
   private readonly sound = inject(SoundService);
+  private readonly sharer = inject(ShareService);
   private readonly supabase = inject(SupabaseService);
   private readonly fines = inject(FinesService);
 
@@ -274,6 +278,7 @@ export class TeamScreen {
   readonly message = signal<string | null>(null);
 
   readonly meeting = signal<Meeting | null>(null);
+  readonly shareLabel = signal('Invite by WhatsApp');
   when = '';
   place = '';
   repeat = '';
@@ -383,6 +388,12 @@ export class TeamScreen {
       this.commons.set(await this.fines.commonFines());
       this.message.set('Removed.');
     });
+  }
+
+  async invite() {
+    const how = await this.sharer.share(this.sharer.inviteText(this.team()?.name));
+    this.shareLabel.set(how === 'copied' ? 'Link copied' : how === 'failed' ? 'Could not share' : 'Invite by WhatsApp');
+    if (how === 'copied') setTimeout(() => this.shareLabel.set('Invite by WhatsApp'), 2500);
   }
 
   whenText(m: Meeting) {
