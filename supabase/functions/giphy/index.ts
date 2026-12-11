@@ -45,26 +45,43 @@ Deno.serve(async (req) => {
     return json({ error: 'Not configured' }, 500);
   }
 
-  // Two clients on purpose. The caller's token identifies them and nothing
-  // more; the service role reads the key and is never given their input.
-  const asCaller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
-    global: { headers: { Authorization: auth } },
-  });
-  const { data: me, error: meError } = await asCaller
+  // One client, holding the service role, and the caller's token validated
+  // explicitly. The previous version built a second client from the anon key
+  // and leaned on RLS to find the member row, which failed the same way --
+  // "you are not on a team" -- whether the token was bad, the anon key was
+  // missing, or the person really had no team. Three faults, one message, and
+  // no way to tell them apart from the app.
+  const admin = createClient(url, serviceKey);
+
+  const jwt = auth.slice('Bearer '.length);
+  const { data: userData, error: userError } = await admin.auth.getUser(jwt);
+  if (userError || !userData?.user) {
+    console.error('token rejected:', userError?.message);
+    return json({ error: 'Your session has expired. Sign in again.' }, 401);
+  }
+
+  const { data: me, error: meError } = await admin
     .from('member')
     .select('team_id')
+    .eq('user_id', userData.user.id)
+    .eq('active', true)
     .limit(1)
     .maybeSingle();
-  if (meError || !me) return json({ error: 'You are not on a team' }, 403);
+  if (meError) {
+    console.error('member lookup failed:', meError.message);
+    return json({ error: 'Could not work out which team you are on' }, 500);
+  }
+  if (!me) return json({ error: 'You are not on a team' }, 403);
 
-  const admin = createClient(url, serviceKey);
   const [{ data: secret }, { data: team }] = await Promise.all([
     admin.from('team_secret').select('giphy_key').eq('team_id', me.team_id).maybeSingle(),
     admin.from('team').select('giphy_rating').eq('id', me.team_id).maybeSingle(),
   ]);
 
   const key = secret?.giphy_key;
-  if (!key) return json({ error: 'Giphy is not set up for your team' }, 409);
+  if (!key) {
+    return json({ error: 'No Giphy key is saved for your team yet. Add one in Team theme.' }, 409);
+  }
 
   let body: Body = {};
   try {
@@ -92,10 +109,16 @@ Deno.serve(async (req) => {
   }
 
   if (!res.ok) {
-    // Never echo the body: the request carried the key, and Giphy's errors
-    // sometimes quote the request back.
+    // Never echo Giphy's body: the request carried the key and its errors can
+    // quote the request back. The status alone is enough to act on.
     console.error(`giphy HTTP ${res.status}`);
-    return json({ error: `Giphy returned ${res.status}` }, 502);
+    const why =
+      res.status === 401 || res.status === 403
+        ? 'Giphy rejected the key. Check it in Team theme.'
+        : res.status === 429
+          ? 'Giphy is rate limiting this key. Try again shortly.'
+          : `Giphy returned ${res.status}.`;
+    return json({ error: why }, 502);
   }
 
   const payload = await res.json();
