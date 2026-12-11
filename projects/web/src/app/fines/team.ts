@@ -5,6 +5,8 @@ import { Member } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
 import { THEMES, Team, TeamService, Theme } from '../core/team.service';
 import { SupabaseService } from '../core/supabase.service';
+import { PhoneField } from '../core/phone-field';
+import { DEFAULT_COUNTRY, isValidPhone, toE164 } from '../core/phone';
 
 type Row = Member & { active: boolean; paused: boolean; phone: string };
 
@@ -12,7 +14,7 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
 @Component({
   selector: 'app-team',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, PhoneField],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
@@ -35,9 +37,15 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
           <h2>Add someone</h2>
           <form class="add" (ngSubmit)="add()">
             <input name="newName" placeholder="Their name" [(ngModel)]="newName" [disabled]="busy()" />
-            <input name="newPhone" type="tel" inputmode="tel" placeholder="+27 82 123 4567"
-                   [(ngModel)]="newPhone" [disabled]="busy()" />
-            <button type="submit" [disabled]="busy() || !newName.trim() || !newPhone.trim()">Add</button>
+            <!-- The same field as sign-in: one idea of a valid number, everywhere. -->
+            <app-phone-field
+              inputId="newPhone"
+              label="Their number"
+              [(dial)]="newDial"
+              [(number)]="newPhone"
+              [disabled]="busy()"
+            />
+            <button type="submit" [disabled]="busy() || !newName.trim() || !phoneOk()">Add</button>
           </form>
           <p class="hint">
             They join straight away. Their fines link up the first time they sign in with
@@ -107,11 +115,12 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
       text-transform: uppercase; color: var(--mut); }
     input, select { padding: 13px 14px; background: var(--bg); color: var(--ink);
       border: 2px solid var(--line); font-size: clamp(15px, 4.2vw, 17px); max-width: 100%; }
-    .add { display: flex; flex-wrap: wrap; gap: 8px; }
-    .add input { flex: 1 1 10ch; }
-    .add button { flex: none; padding: 0 20px; cursor: pointer; background: var(--acc);
-      color: var(--on); border: none;
-      font: 700 14px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+    .add { display: flex; flex-direction: column; gap: 10px; }
+    .add > input { min-height: 48px; padding: 0 12px; border: 1.5px solid var(--line);
+      background: none; font: 600 16px var(--font-body); }
+    .add button { min-height: 48px; padding: 0 18px; cursor: pointer; background: var(--acc);
+      color: var(--on); border: 0; align-self: flex-start;
+      font: 600 17px var(--font-display); }
     .people { list-style: none; margin: 0; padding: 0; display: flex;
       flex-direction: column; gap: 2px; }
     .people li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -153,7 +162,8 @@ export class TeamScreen {
   readonly message = signal<string | null>(null);
 
   newName = '';
-  newPhone = '';
+  readonly newDial = signal(DEFAULT_COUNTRY.code);
+  readonly newPhone = signal('');
   teamName = '';
   windowHours = 48;
 
@@ -190,11 +200,15 @@ export class TeamScreen {
     this.sound.tap();
   }
 
+  phoneOk() {
+    return isValidPhone(this.newDial(), this.newPhone());
+  }
+
   async add() {
     await this.run(async () => {
-      await this.teams.addMember(this.newName, this.newPhone);
+      await this.teams.addMember(this.newName, toE164(this.newDial(), this.newPhone()));
       this.newName = '';
-      this.newPhone = '';
+      this.newPhone.set('');
       this.members.set(await this.teams.allMembers());
       this.message.set('Added.');
       this.sound.issued();
