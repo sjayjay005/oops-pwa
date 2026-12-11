@@ -11,9 +11,13 @@ permissions:
   pages: write
   id-token: write
 
+# Keyed per ref, not one global "pages" group. The old shape let a pull
+# request build cancel a master deploy already in flight, which it did more
+# than once. Only a newer push to the same ref should cancel an older one,
+# and never on master, where a cancelled run means an undeployed merge.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   build:
