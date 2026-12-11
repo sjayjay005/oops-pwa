@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Fine, FinesService, rands } from '../core/fines.service';
 import { SupabaseService } from '../core/supabase.service';
@@ -107,7 +107,7 @@ import { SoundService } from '../core/sound.service';
       font-size: 15px; line-height: 1.5; }
   `,
 })
-export class FineDetail {
+export class FineDetail implements OnInit {
   private readonly fines = inject(FinesService);
   private readonly supabase = inject(SupabaseService);
   private readonly sound = inject(SoundService);
@@ -124,7 +124,12 @@ export class FineDetail {
 
   readonly money = rands;
 
-  constructor() {
+  /**
+   * Not the constructor: route inputs are bound after construction, so reading
+   * a required input there throws NG0950 -- which it did on every single fine,
+   * because issuing one navigates straight here.
+   */
+  ngOnInit() {
     void this.load();
   }
 
