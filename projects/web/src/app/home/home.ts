@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { SupabaseService } from '../core/supabase.service';
 import { Fine, FinesService, rands } from '../core/fines.service';
+import { buried, inPlay, needsSecondFrom } from '../core/buckets';
 import { SoundService } from '../core/sound.service';
 import { TeamService } from '../core/team.service';
 import { FormsModule } from '@angular/forms';
@@ -45,13 +46,26 @@ import { FormsModule } from '@angular/forms';
           <a class="cta" routerLink="/issue">Fine someone</a>
         </header>
 
-        @if (fines().length === 0) {
-          <p class="empty">
-            Nobody has been fined yet. Someone has to go first.
-          </p>
+        <nav class="tabs" aria-label="Which fines to show">
+          <button type="button" [class.on]="view() === 'action'" (click)="view.set('action')">
+            Needs you
+            @if (needsMe().length) { <span class="count">{{ needsMe().length }}</span> }
+          </button>
+          <button type="button" [class.on]="view() === 'live'" (click)="view.set('live')">
+            In play
+            @if (live().length) { <span class="count">{{ live().length }}</span> }
+          </button>
+          <button type="button" [class.on]="view() === 'graveyard'" (click)="view.set('graveyard')">
+            Graveyard
+            @if (graveyard().length) { <span class="count">{{ graveyard().length }}</span> }
+          </button>
+        </nav>
+
+        @if (shown().length === 0) {
+          <p class="empty">{{ emptyLine() }}</p>
         } @else {
           <ul class="feed">
-            @for (f of fines(); track f.id) {
+            @for (f of shown(); track f.id) {
               <li [style.animation-delay.ms]="$index * 40">
                 <a [routerLink]="['/fine', f.id]">
                   <div class="top">
@@ -114,6 +128,14 @@ import { FormsModule } from '@angular/forms';
       letter-spacing: 0.08em; text-transform: uppercase; }
     .empty { margin: 0; padding: 24px; border: 2px dashed var(--line); color: var(--mut);
       font-size: 16px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 2px; }
+    .tabs button { display: flex; align-items: center; gap: 6px; padding: 11px 13px;
+      cursor: pointer; background: transparent; border: 1px solid var(--line); color: var(--mut);
+      font: 700 12px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+    .tabs button:hover { color: var(--ink); border-color: var(--ink); }
+    .tabs button.on { background: var(--acc); color: var(--on); border-color: var(--acc); }
+    .count { padding: 2px 5px; border: 1px solid currentColor;
+      font-size: 10px; font-variant-numeric: tabular-nums; }
 
     .feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
     .feed li { animation: rise 300ms ease-out backwards; }
@@ -154,7 +176,7 @@ export class Home {
   readonly sound = inject(SoundService);
   private readonly teams = inject(TeamService);
 
-  readonly member = signal<{ display_name: string; role: string } | null>(null);
+  readonly member = signal<{ id: string; display_name: string; role: string } | null>(null);
   readonly phone = signal<string | null>(null);
   readonly fines = signal<Fine[]>([]);
   readonly loading = signal(true);
@@ -162,6 +184,7 @@ export class Home {
 
   readonly money = rands;
   readonly starting = signal(false);
+  readonly view = signal<'action' | 'live' | 'graveyard'>('action');
   teamName = '';
   myName = '';
 
@@ -186,6 +209,37 @@ export class Home {
       this.error.set(e instanceof Error ? e.message : 'Could not load the feed.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** The rules live in core/buckets.ts, where they are tested. */
+  needsMe(): Fine[] {
+    return needsSecondFrom(this.fines(), this.member()?.id ?? null);
+  }
+
+  live(): Fine[] {
+    return inPlay(this.fines());
+  }
+
+  graveyard(): Fine[] {
+    return buried(this.fines());
+  }
+
+  shown(): Fine[] {
+    const v = this.view();
+    return v === 'action' ? this.needsMe() : v === 'live' ? this.live() : this.graveyard();
+  }
+
+  emptyLine(): string {
+    switch (this.view()) {
+      case 'action':
+        return this.fines().length === 0
+          ? 'Nobody has been fined yet. Someone has to go first.'
+          : 'Nothing needs you. Every open fine is yours, against you, or already seconded.';
+      case 'live':
+        return 'Nothing in play.';
+      default:
+        return 'The graveyard is empty. Every fine so far has been seconded in time.';
     }
   }
 
