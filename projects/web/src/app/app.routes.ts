@@ -80,5 +80,10 @@ export const routes: Routes = [
     path: 'privacy',
     loadComponent: () => import('./legal/privacy').then((m) => m.Privacy),
   },
+  {
+    path: 'rulebook',
+    canActivate: [authGuard],
+    loadComponent: () => import('./legal/rulebook').then((m) => m.Rulebook),
+  },
   { path: '**', redirectTo: '' },
 ];
