@@ -311,6 +311,17 @@ export class FinesService {
     if (error) throw error;
   }
 
+  /** Admin only, checked in the database. A voided fine leaves play entirely. */
+  async voidFine(fineId: string, reason: string): Promise<void> {
+    const { error } = await this.db.rpc('void_fine', { p_fine_id: fineId, p_reason: reason });
+    if (error) throw error;
+  }
+
+  async restoreFine(fineId: string): Promise<void> {
+    const { error } = await this.db.rpc('restore_fine', { p_fine_id: fineId });
+    if (error) throw error;
+  }
+
   async second(fineId: string): Promise<void> {
     const { error } = await this.db.rpc('second_fine', { p_fine_id: fineId });
     if (error) throw error;

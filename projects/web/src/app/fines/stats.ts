@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { Fine, FinesService, TabRow, rands } from '../core/fines.service';
 import { PotEntry, TeamService } from '../core/team.service';
+import { countsAgainstYou } from '../core/buckets';
 import { SupabaseService } from '../core/supabase.service';
 
 /** The pot, the most wanted, and your own record. */
@@ -149,9 +150,15 @@ export class Stats {
       .slice(0, 5);
   }
 
+  /**
+   * Fines that actually counted. A voided or buried one is not a fine against
+   * anybody, so it does not belong in their record.
+   */
   mine() {
     const me = this.myId();
-    return this.feed().filter((f) => f.fine_offender.some((o) => o.member?.id === me));
+    return this.feed().filter(
+      (f) => f.fine_offender.some((o) => o.member?.id === me) && countsAgainstYou(f),
+    );
   }
 
   myOwed() {
