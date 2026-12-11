@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
 import { PhoneField } from '../core/phone-field';
@@ -10,7 +10,7 @@ import { DEFAULT_COUNTRY, isValidPhone, toE164 } from '../core/phone';
 @Component({
   selector: 'app-sign-in',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, PhoneField],
+  imports: [FormsModule, PhoneField, RouterLink],
   template: `
     <main class="screen signin">
       <h1 aria-label="Oops">
@@ -65,6 +65,12 @@ import { DEFAULT_COUNTRY, isValidPhone, toE164 } from '../core/phone';
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
+
+      <!-- Said before the number is given, not after: that is the point of a notice. -->
+      <p class="legal">
+        We text you a PIN to sign you in. No cookies, no tracking.
+        <a routerLink="/privacy">What we keep</a>.
+      </p>
     </main>
   `,
   styles: `
@@ -102,6 +108,8 @@ import { DEFAULT_COUNTRY, isValidPhone, toE164 } from '../core/phone';
     .paste:hover:not(:disabled) { border-color: var(--ink); }
     .link { margin-top: 20px; padding: 0; background: none; border: none; cursor: pointer;
       color: var(--mut); text-decoration: underline; font-size: 15px; align-self: flex-start; }
+    .legal { margin: 24px 0 0; font-size: 13px; color: var(--mut); line-height: 1.5; }
+    .legal a { color: var(--ink); }
     .error { animation: shake 240ms ease-in-out; margin-top: 20px; padding: 12px 14px; border-left: 3px solid var(--hot);
       color: var(--ink); font-size: 15px; }
   `,

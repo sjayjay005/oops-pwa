@@ -75,5 +75,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./fines/ledger').then((m) => m.Ledger),
   },
+  // Public: a person has to be able to read this before signing up.
+  {
+    path: 'privacy',
+    loadComponent: () => import('./legal/privacy').then((m) => m.Privacy),
+  },
   { path: '**', redirectTo: '' },
 ];

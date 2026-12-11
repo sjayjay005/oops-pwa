@@ -96,6 +96,32 @@ export class MediaService {
     if (error) throw error;
   }
 
+  /** FP-2: sit out. No reason asked for, and none shown to the team. */
+  async setPaused(paused: boolean): Promise<void> {
+    const { error } = await this.supabase.client.rpc('set_my_paused', { p_paused: paused });
+    if (error) throw error;
+  }
+
+  /** FP-3 and the right to erasure: identifying data goes, history stays. */
+  async leaveTeam(): Promise<void> {
+    const { error } = await this.supabase.client.rpc('leave_team');
+    if (error) throw error;
+  }
+
+  /** GDPR Article 15, POPIA section 23. */
+  async exportMyData(): Promise<unknown> {
+    const { data, error } = await this.supabase.client.rpc('export_my_data');
+    if (error) throw error;
+    return data;
+  }
+
+  async recordConsent(kind: 'rulebook' | 'privacy', accepted: boolean): Promise<void> {
+    const { error } = await this.supabase.client.rpc('record_consent', {
+      p_kind: kind, p_accepted: accepted,
+    });
+    if (error) throw error;
+  }
+
   /** EV-3: a 30 second cap on video, checked before a long upload starts. */
   videoTooLong(file: File): Promise<boolean> {
     if (!file.type.startsWith('video/')) return Promise.resolve(false);

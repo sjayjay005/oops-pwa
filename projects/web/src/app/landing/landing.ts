@@ -114,6 +114,10 @@ import { RouterLink } from '@angular/router';
         <p>
           Open source under the MIT licence.
           <a href="https://github.com/sjayjay005/oops-pwa" rel="noopener">Read the code</a>.
+          <a routerLink="/privacy">Privacy</a>.
+        </p>
+        <p class="nocookie">
+          No cookies, no tracking, no analytics. Your sign-in is kept on your own device.
         </p>
       </footer>
     </main>
@@ -185,6 +189,7 @@ import { RouterLink } from '@angular/router';
 
     footer { padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; color: var(--mut); }
     footer a { color: var(--ink); }
+    .nocookie { margin-top: 6px; font-size: 13px; color: var(--mut); }
   `,
 })
 export class Landing {
