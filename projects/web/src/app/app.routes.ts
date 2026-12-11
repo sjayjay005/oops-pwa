@@ -3,8 +3,15 @@ import { authGuard } from './core/auth.guard';
 import { guestGuard } from './core/guest.guard';
 
 export const routes: Routes = [
+  // Public. guestGuard sends anyone already signed in straight to Home, so a
+  // returning member never lands on the pitch.
   {
     path: '',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./landing/landing').then((m) => m.Landing),
+  },
+  {
+    path: 'signin',
     canActivate: [guestGuard],
     loadComponent: () => import('./sign-in/sign-in').then((m) => m.SignIn),
   },
