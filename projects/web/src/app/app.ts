@@ -31,7 +31,7 @@ export class App {
    * destination it offers would turn them away anyway.
    */
   private async check(url: string) {
-    if (url === '/' || url.startsWith('/?')) {
+    if (url === '/' || url.startsWith('/?') || url.startsWith('/signin')) {
       this.showNav.set(false);
       this.isAdmin.set(false);
       return;

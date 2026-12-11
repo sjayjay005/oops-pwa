@@ -88,6 +88,49 @@ import { TeamService } from '../core/team.service';
           </div>
         </section>
 
+        <!-- FP-2: stepping back is a button, not a conversation. -->
+        <section>
+          <h2>Taking part</h2>
+          <div class="toggle">
+            <div>
+              <p class="line">{{ paused() ? "You're sitting out" : 'You are in' }}</p>
+              <p class="sub2">
+                {{ paused()
+                  ? 'You cannot be fined and cannot fine. The team sees only that you are out.'
+                  : 'Sit out any time. No reason needed, and the team is not told why.' }}
+              </p>
+            </div>
+            <button type="button" (click)="togglePaused()" [disabled]="busy()">
+              {{ paused() ? 'Come back' : 'Sit out' }}
+            </button>
+          </div>
+        </section>
+
+        <!-- GDPR Articles 15 and 17, POPIA sections 23 and 24. -->
+        <section>
+          <h2>Your data</h2>
+          <div class="toggle">
+            <div>
+              <p class="line">Download my data</p>
+              <p class="sub2">Everything held about you, as a file.</p>
+            </div>
+            <button type="button" (click)="downloadData()" [disabled]="busy()">Download</button>
+          </div>
+          <div class="toggle danger">
+            <div>
+              <p class="line">Leave the team</p>
+              <p class="sub2">
+                Your name, number, email and photo are removed and your unpaid fines are
+                cancelled. Past fines stay as history, without your name.
+              </p>
+            </div>
+            <button type="button" (click)="confirmLeave()" [disabled]="busy()">
+              {{ leaving() ? 'Tap again to confirm' : 'Leave' }}
+            </button>
+          </div>
+          <p class="hint"><a routerLink="/privacy">What we keep, and why</a>.</p>
+        </section>
+
         <section>
           <h2>Awards</h2>
           <p class="empty">
@@ -154,6 +197,9 @@ import { TeamService } from '../core/team.service';
       min-height: 56px; padding: 10px 14px; border: 1.5px solid var(--line); }
     .toggle button { flex: none; min-height: 44px; min-width: 64px; cursor: pointer;
       background: var(--acc); color: var(--on); border: 0; font: 600 15px var(--font-display); }
+    .toggle.danger { border-color: var(--hot); align-items: flex-start; }
+    .toggle.danger button { background: none; border: 1.5px solid var(--hot); color: var(--ink); }
+    .hint a { color: var(--ink); }
     .ok { margin: 0; padding: 12px 14px; border-left: 3px solid var(--acc); font-size: 15px; }
     .note { animation: shake 240ms ease-in-out; margin: 0; padding: 12px 14px;
       border-left: 3px solid var(--hot); font-size: 15px; }
@@ -174,6 +220,8 @@ export class Profile {
   readonly uploading = signal(false);
   readonly error = signal<string | null>(null);
   readonly message = signal<string | null>(null);
+  readonly paused = signal(false);
+  readonly leaving = signal(false);
 
   private memberId: string | null = null;
   private teamId: string | null = null;
@@ -193,7 +241,7 @@ export class Profile {
 
       const { data } = await this.supabase.client
         .from('member')
-        .select('id, team_id, display_name, email, mug_shot_path')
+        .select('id, team_id, display_name, email, mug_shot_path, paused')
         .eq('user_id', session?.user.id ?? '')
         .maybeSingle();
       if (!data) return;
@@ -202,6 +250,7 @@ export class Profile {
       this.teamId = data.team_id;
       this.name = data.display_name ?? '';
       this.email = data.email ?? '';
+      this.paused.set(Boolean(data.paused));
       this.mugUrl.set(await this.media.url('mugshots', data.mug_shot_path));
     } catch (e) {
       this.error.set(this.msg(e));
@@ -263,6 +312,58 @@ export class Profile {
       this.error.set(this.msg(e));
       this.sound.nope();
     } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async togglePaused() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.media.setPaused(!this.paused());
+      this.paused.set(!this.paused());
+      this.message.set(this.paused() ? "You're sitting out." : 'Welcome back.');
+    } catch (e) {
+      this.error.set(this.msg(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async downloadData() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const data = await this.media.exportMyData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `oops-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      this.message.set('Downloaded.');
+    } catch (e) {
+      this.error.set(this.msg(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Two taps, because leaving cancels fines and cannot be undone. */
+  async confirmLeave() {
+    if (!this.leaving()) {
+      this.leaving.set(true);
+      setTimeout(() => this.leaving.set(false), 5000);
+      return;
+    }
+    this.busy.set(true);
+    try {
+      await this.media.leaveTeam();
+      await this.supabase.signOut();
+      await this.router.navigate(['/']);
+    } catch (e) {
+      this.error.set(this.msg(e));
       this.busy.set(false);
     }
   }

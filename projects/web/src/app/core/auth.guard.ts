@@ -7,5 +7,5 @@ export const authGuard: CanActivateFn = async () => {
   const supabase = inject(SupabaseService);
   const router = inject(Router);
   const session = await supabase.session();
-  return session ? true : router.createUrlTree(['/']);
+  return session ? true : router.createUrlTree(['/signin']);
 };
