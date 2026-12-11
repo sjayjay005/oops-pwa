@@ -3,30 +3,38 @@ import { Router, RouterLink } from '@angular/router';
 import { SupabaseService } from '../core/supabase.service';
 import { Fine, FinesService, rands } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
+import { TeamService } from '../core/team.service';
+import { FormsModule } from '@angular/forms';
 
 /** The feed: every fine on the team, newest first. */
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, FormsModule],
   template: `
-    <main>
+    <main class="screen">
       @if (loading()) {
         <p class="quiet">Loading...</p>
       } @else if (!member()) {
-        <p class="eyebrow">Signed in</p>
-        <h1>No team yet</h1>
+        <p class="eyebrow">Signed in as {{ phone() ?? 'unknown' }}</p>
+        <h1>Start a team</h1>
         <p class="sub">
-          This number is signed in but isn't attached to a member record, so there's nothing
-          to show.
+          You're not on a team yet. Start one and you'll be its admin, with the six fines
+          ready to go.
         </p>
-        <dl class="facts">
-          <dt>Signed in as</dt>
-          <dd>{{ phone() ?? 'unknown' }}</dd>
-        </dl>
-        <p class="note">
-          If you're setting Oops up, seed the database with this exact number. If the team
-          already exists, whoever runs it needs to add this number as a member.
+        <form class="start" (ngSubmit)="startTeam()">
+          <label for="tn">Team name</label>
+          <input id="tn" name="tn" placeholder="The Thursday Lot" [(ngModel)]="teamName"
+                 [disabled]="starting()" required />
+          <label for="dn">Your name</label>
+          <input id="dn" name="dn" placeholder="What your mates call you" [(ngModel)]="myName"
+                 [disabled]="starting()" required />
+          <button type="submit" [disabled]="starting() || !teamName.trim() || !myName.trim()">
+            {{ starting() ? 'Starting...' : 'Start the team' }}
+          </button>
+        </form>
+        <p class="hint">
+          If your team already exists, ask whoever runs it to add this number instead.
         </p>
       } @else {
         <header>
@@ -75,19 +83,32 @@ import { SoundService } from '../core/sound.service';
     </main>
   `,
   styles: `
-    main { min-height: 100dvh; padding: 32px; max-width: 560px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 24px; animation: rise 260ms ease-out; }
-    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+    header { display: flex; flex-wrap: wrap; align-items: flex-end;
+      justify-content: space-between; gap: 12px; }
     .eyebrow { margin: 0; font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
-    h1 { margin: 2px 0 0; font: 700 44px/1.05 var(--font-display); letter-spacing: -0.5px; }
+    h1 { margin: 2px 0 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     .quiet { color: var(--mut); }
     .sub { margin: 0; font-size: 17px; font-weight: 500; color: var(--mut); }
-    .actions { display: flex; align-items: center; gap: 10px; }
+    .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .mute { padding: 10px 12px; cursor: pointer; background: transparent;
       border: 2px solid var(--line); color: var(--mut);
       font: 600 11px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
     .mute:hover { border-color: var(--ink); color: var(--ink); }
+    .ghost { flex: none; padding: 13px 14px; border: 2px solid var(--line); color: var(--ink);
+      text-decoration: none; font: 700 12px/1 var(--font-display);
+      letter-spacing: 0.08em; text-transform: uppercase; }
+    .ghost:hover { border-color: var(--ink); }
+    .start { display: flex; flex-direction: column; gap: 8px; }
+    .start label { font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--mut); }
+    .start input { padding: 14px 16px; background: var(--bg); color: var(--ink);
+      border: 2px solid var(--line); font-size: clamp(16px, 4.4vw, 18px); }
+    .start button { margin-top: 10px; padding: 16px; border: none; cursor: pointer;
+      background: var(--acc); color: var(--on);
+      font: 700 16px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+    .start button:disabled { opacity: 0.5; cursor: default; }
+    .hint { margin: 0; font-size: 14px; color: var(--mut); }
     .cta { flex: none; padding: 14px 18px; background: var(--acc); color: var(--on);
       text-decoration: none; font: 700 14px/1 var(--font-display);
       letter-spacing: 0.08em; text-transform: uppercase; }
@@ -99,8 +120,8 @@ import { SoundService } from '../core/sound.service';
     .feed a { display: block; transition: border-color 120ms ease; padding: 16px; text-decoration: none; color: inherit;
       border: 1px solid var(--line); }
     .feed a:hover { border-color: var(--ink); }
-    .top { display: flex; align-items: baseline; gap: 10px; }
-    .type { font: 700 22px/1 var(--font-display); }
+    .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+    .type { font: 700 var(--h-card)/1 var(--font-display); }
     .amount { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
       color: var(--mut); margin-right: auto; }
     .pill { flex: none; padding: 4px 8px; border: 1px solid currentColor;
@@ -131,6 +152,7 @@ export class Home {
   private readonly fines_ = inject(FinesService);
   private readonly router = inject(Router);
   readonly sound = inject(SoundService);
+  private readonly teams = inject(TeamService);
 
   readonly member = signal<{ display_name: string; role: string } | null>(null);
   readonly phone = signal<string | null>(null);
@@ -139,12 +161,15 @@ export class Home {
   readonly error = signal<string | null>(null);
 
   readonly money = rands;
+  readonly starting = signal(false);
+  teamName = '';
+  myName = '';
 
   constructor() {
     void this.load();
   }
 
-  private async load() {
+  async load() {
     try {
       const session = await this.supabase.session();
       const raw = session?.user.phone;
@@ -152,7 +177,11 @@ export class Home {
 
       const me = await this.supabase.currentMember();
       this.member.set(me);
-      if (me) this.fines.set(await this.fines_.feed());
+      if (me) {
+        // Loading the team also applies its palette to <html>.
+        const [, feed] = await Promise.all([this.teams.team(), this.fines_.feed()]);
+        this.fines.set(feed);
+      }
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not load the feed.');
     } finally {
@@ -183,6 +212,22 @@ export class Home {
     }
     if (hours >= 1) return `${hours} hour${hours === 1 ? '' : 's'} left`;
     return `${Math.max(1, Math.floor(ms / 60_000))} min left`;
+  }
+
+  async startTeam() {
+    this.starting.set(true);
+    this.error.set(null);
+    try {
+      await this.teams.createTeam(this.teamName, this.myName);
+      this.sound.seconded();
+      this.loading.set(true);
+      await this.load();
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not start the team.');
+      this.sound.nope();
+    } finally {
+      this.starting.set(false);
+    }
   }
 
   async signOut() {

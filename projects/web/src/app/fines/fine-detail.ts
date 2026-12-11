@@ -10,7 +10,7 @@ import { SoundService } from '../core/sound.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   template: `
-    <main>
+    <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
 
       @if (loading()) {
@@ -73,13 +73,12 @@ import { SoundService } from '../core/sound.service';
     </main>
   `,
   styles: `
-    main { min-height: 100dvh; padding: 32px; max-width: 560px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 20px; animation: rise 260ms ease-out; }
+
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     .back:hover { color: var(--ink); }
     .eyebrow { margin: 0; font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
-    h1 { margin: 2px 0 0; font: 700 48px/1.05 var(--font-display); letter-spacing: -0.5px; }
+    h1 { margin: 2px 0 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     .amount { margin: 6px 0 0; font-size: 20px; font-weight: 600;
       font-variant-numeric: tabular-nums; }
     .split { margin-left: 8px; font-size: 14px; font-weight: 500; color: var(--mut); }
@@ -94,7 +93,7 @@ import { SoundService } from '../core/sound.service';
       text-transform: uppercase; color: var(--mut); }
     .people { list-style: none; margin: 0; padding: 0; display: flex;
       flex-direction: column; gap: 2px; }
-    .people li { display: flex; justify-content: space-between; gap: 12px;
+    .people li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px;
       padding: 12px 14px; border: 1px solid var(--line); font-size: 16px; }
     .share { font-variant-numeric: tabular-nums; color: var(--mut); }
     button { padding: 16px; border: none; cursor: pointer; background: var(--acc);

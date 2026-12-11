@@ -23,5 +23,15 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./fines/fine-detail').then((m) => m.FineDetail),
   },
+  {
+    path: 'team',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/team').then((m) => m.TeamScreen),
+  },
+  {
+    path: 'tab',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/tab').then((m) => m.TabScreen),
+  },
   { path: '**', redirectTo: '' },
 ];

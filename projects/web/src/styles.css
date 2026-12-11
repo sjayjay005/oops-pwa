@@ -10,6 +10,15 @@
   --hot: #ff5c8a;
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-body: Barlow, system-ui, sans-serif;
+
+  /* Fluid scale. Phones are not one width: a compact Android is ~360 CSS px
+     and a large one ~480, so fixed 32px gutters and 72px headings leave no
+     room on the small end and force a sideways pan. */
+  --pad: clamp(16px, 5vw, 32px);
+  --gap: clamp(16px, 4vw, 24px);
+  --h-hero: clamp(44px, 17vw, 72px);
+  --h-screen: clamp(30px, 10vw, 48px);
+  --h-card: clamp(18px, 5.5vw, 22px);
 }
 [data-theme='zebra'][data-mode='light'] { --bg: #fff; --ink: #000; --mut: #595959; --acc: #000; --on: #fff; --line: #b3b3b3; --hot: #c2185b; }
 [data-theme='lion'] { --bg: #17120a; --ink: #fff6e0; --mut: #c9b892; --acc: #f0b429; --on: #17120a; --line: #5a4722; }
@@ -25,9 +34,33 @@
 
 /* Without this, padding is added on top of a computed width, so any stretched
    control with padding overflows its container by the padding. */
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
 
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-body); }
+/* A backstop, not a licence: the causes are fixed by min-width and the fluid
+   scale above. This stops one stray wide child turning the whole app into a
+   sideways pan on a phone. */
+html { overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+/* Names and reasons are user input, and can arrive as one long token. */
+h1, h2, h3, p, dd, li { overflow-wrap: anywhere; }
+
+/* Every screen shares this frame. viewport-fit=cover is set in index.html, so
+   the gutters have to clear the rounded corners and any punch-hole. */
+.screen {
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding:
+    max(var(--pad), env(safe-area-inset-top))
+    max(var(--pad), env(safe-area-inset-right))
+    max(var(--pad), env(safe-area-inset-bottom))
+    max(var(--pad), env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  animation: rise 260ms ease-out;
+}
 a { color: inherit; }
 /* select belongs here too: without it the control keeps the browser's default
    black text, which is invisible on the dark themes. */
