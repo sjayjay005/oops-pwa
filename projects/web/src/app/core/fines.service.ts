@@ -36,6 +36,8 @@ export interface Fine {
   created_at: string;
   expires_at: string;
   validated_at: string | null;
+  proof_kind: 'photo' | 'video' | 'gif' | null;
+  proof_ref: string | null;
   fine_type: { name: string } | null;
   issuer: { id: string; display_name: string } | null;
   fine_offender: { share_cents: number; state: FineState; member: { id: string; display_name: string } | null }[];
@@ -45,7 +47,7 @@ export interface Fine {
 /** The issuer is disambiguated by constraint name: member is reachable from
  *  fine three ways, so PostgREST cannot guess which one is meant. */
 const FINE_SELECT = `
-  id, amount_cents, split, reason, state, created_at, expires_at, validated_at,
+  id, amount_cents, split, reason, state, created_at, expires_at, validated_at, proof_kind, proof_ref,
   fine_type ( name ),
   issuer:member!fine_issuer_id_fkey ( id, display_name ),
   fine_offender ( share_cents, state, member ( id, display_name ) ),
@@ -103,6 +105,21 @@ const DISPUTE_SELECT = `
   ),
   dispute_vote ( member_id, uphold )
 `;
+
+export interface Comment {
+  id: string;
+  body: string | null;
+  gif_url: string | null;
+  created_at: string;
+  member: { id: string; display_name: string } | null;
+}
+
+export interface Gif {
+  id: string;
+  title: string;
+  preview: string;
+  url: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class FinesService {
@@ -231,6 +248,66 @@ export class FinesService {
       p_fine_id: fineId,
       p_uphold: uphold,
     });
+    if (error) throw error;
+  }
+
+  async comments(fineId: string): Promise<Comment[]> {
+    const { data, error } = await this.db
+      .from('fine_comment')
+      .select('id, body, gif_url, created_at, member ( id, display_name )')
+      .eq('fine_id', fineId)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as unknown as Comment[];
+  }
+
+  async addComment(fineId: string, body: string | null, gifUrl: string | null): Promise<string> {
+    const { data, error } = await this.db.rpc('add_comment', {
+      p_fine_id: fineId,
+      p_body: body,
+      p_gif_url: gifUrl,
+    });
+    if (error) throw error;
+    return data as unknown as string;
+  }
+
+  async deleteComment(id: string): Promise<void> {
+    const { error } = await this.db.rpc('delete_comment', { p_comment_id: id });
+    if (error) throw error;
+  }
+
+  /**
+   * Giphy through the app's own function, never from the browser: the key stays
+   * on the server (CG-7), and the caller's token decides whose quota is spent.
+   */
+  async searchGifs(q: string): Promise<Gif[]> {
+    const { data, error } = await this.supabase.client.functions.invoke('giphy', {
+      body: { q, limit: 24 },
+    });
+    if (error) throw error;
+    return ((data as { gifs?: Gif[] })?.gifs ?? []) as Gif[];
+  }
+
+  async setFineTypeAmounts(
+    id: string, amountCents: number | null, minCents: number | null, maxCents: number | null,
+  ): Promise<void> {
+    const { error } = await this.db.rpc('set_fine_type_amounts', {
+      p_fine_type_id: id, p_amount_cents: amountCents,
+      p_min_cents: minCents, p_max_cents: maxCents,
+    });
+    if (error) throw error;
+  }
+
+  async upsertCommonFine(id: string | null, fineTypeId: string, reason: string): Promise<string> {
+    const { data, error } = await this.db.rpc('upsert_common_fine', {
+      p_id: id, p_fine_type_id: fineTypeId, p_reason: reason, p_sort: 0,
+    });
+    if (error) throw error;
+    return data as unknown as string;
+  }
+
+  async deleteCommonFine(id: string): Promise<void> {
+    const { error } = await this.db.rpc('delete_common_fine', { p_id: id });
     if (error) throw error;
   }
 

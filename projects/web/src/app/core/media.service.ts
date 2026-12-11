@@ -1,0 +1,120 @@
+import { Injectable, inject } from '@angular/core';
+import { SupabaseService } from './supabase.service';
+
+/** Both buckets are private (EV-7), so every read is a short-lived signed link. */
+const SIGNED_SECONDS = 60 * 10;
+
+export type ProofKind = 'photo' | 'video' | 'gif';
+
+@Injectable({ providedIn: 'root' })
+export class MediaService {
+  private readonly supabase = inject(SupabaseService);
+  /** Signed links cost a round trip each, and the feed asks for the same faces repeatedly. */
+  private readonly signed = new Map<string, { url: string; until: number }>();
+
+  private get storage() {
+    return this.supabase.client.storage;
+  }
+
+  /**
+   * A viewable link for a stored object. Cached until shortly before it
+   * expires, so a feed of twenty fines does not make twenty identical calls.
+   */
+  async url(bucket: 'mugshots' | 'proof', path: string | null): Promise<string | null> {
+    if (!path) return null;
+    const key = `${bucket}/${path}`;
+    const hit = this.signed.get(key);
+    if (hit && hit.until > Date.now()) return hit.url;
+
+    const { data, error } = await this.storage.from(bucket).createSignedUrl(path, SIGNED_SECONDS);
+    if (error || !data?.signedUrl) return null;
+    // Expire our copy a minute early rather than hand out a link about to die.
+    this.signed.set(key, { url: data.signedUrl, until: Date.now() + (SIGNED_SECONDS - 60) * 1000 });
+    return data.signedUrl;
+  }
+
+  /**
+   * PR-1. The path is <team>/<member>/<name>, which is exactly what the storage
+   * policies match on, so a file can only ever land in the caller's own folder.
+   */
+  async uploadMugShot(teamId: string, memberId: string, file: File): Promise<string> {
+    const ext = this.extensionFor(file, 'jpg');
+    const path = `${teamId}/${memberId}/mug.${ext}`;
+    const { error } = await this.storage.from('mugshots').upload(path, file, {
+      upsert: true,
+      contentType: file.type || 'image/jpeg',
+    });
+    if (error) throw error;
+    this.signed.delete(`mugshots/${path}`);
+    await this.supabase.client.rpc('set_mug_shot', { p_path: path });
+    return path;
+  }
+
+  /** EV-1/EV-2: one piece of proof per fine, under the team's folder. */
+  async uploadProof(teamId: string, fineId: string, file: File): Promise<{ path: string; kind: ProofKind }> {
+    const kind: ProofKind = file.type.startsWith('video/')
+      ? 'video'
+      : file.type === 'image/gif'
+        ? 'gif'
+        : 'photo';
+    const ext = this.extensionFor(file, kind === 'video' ? 'mp4' : 'jpg');
+    const path = `${teamId}/${fineId}/proof.${ext}`;
+    const { error } = await this.storage.from('proof').upload(path, file, {
+      upsert: true,
+      contentType: file.type || 'application/octet-stream',
+    });
+    if (error) throw error;
+    this.signed.delete(`proof/${path}`);
+    return { path, kind };
+  }
+
+  async setFineProof(fineId: string, kind: ProofKind, path: string): Promise<void> {
+    const { error } = await this.supabase.client.rpc('set_fine_proof', {
+      p_fine_id: fineId,
+      p_kind: kind,
+      p_ref: path,
+    });
+    if (error) throw error;
+  }
+
+  async removeFineProof(fineId: string): Promise<void> {
+    const { error } = await this.supabase.client.rpc('remove_fine_proof', { p_fine_id: fineId });
+    if (error) throw error;
+  }
+
+  async updateProfile(displayName?: string, email?: string, clearEmail = false): Promise<void> {
+    const { error } = await this.supabase.client.rpc('update_my_profile', {
+      p_display_name: displayName ?? null,
+      p_email: email ?? null,
+      p_clear_email: clearEmail,
+    });
+    if (error) throw error;
+  }
+
+  async removeMugShot(memberId: string): Promise<void> {
+    const { error } = await this.supabase.client.rpc('remove_mug_shot', { p_member_id: memberId });
+    if (error) throw error;
+  }
+
+  /** EV-3: a 30 second cap on video, checked before a long upload starts. */
+  videoTooLong(file: File): Promise<boolean> {
+    if (!file.type.startsWith('video/')) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const el = document.createElement('video');
+      el.preload = 'metadata';
+      el.onloadedmetadata = () => {
+        URL.revokeObjectURL(el.src);
+        resolve(el.duration > 30.5);
+      };
+      // A file we cannot read the duration of is let through rather than
+      // blocked: the server limit still applies.
+      el.onerror = () => resolve(false);
+      el.src = URL.createObjectURL(file);
+    });
+  }
+
+  private extensionFor(file: File, fallback: string): string {
+    const fromName = file.name.split('.').pop()?.toLowerCase();
+    return fromName && /^[a-z0-9]{2,5}$/.test(fromName) ? fromName : fallback;
+  }
+}

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Member } from '../core/fines.service';
+import { CommonFine, FineType, FinesService, Member } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
 import { Meeting, THEMES, Team, TeamService, Theme } from '../core/team.service';
 import { SupabaseService } from '../core/supabase.service';
@@ -108,6 +108,72 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
           </button>
         </section>
 
+        <!-- Payment is by EFT, so these are the details members transfer to. -->
+        <section>
+          <h2>Banking</h2>
+          <input name="bn" placeholder="Bank" [(ngModel)]="bankName" [disabled]="busy()" />
+          <input name="an" placeholder="Account name" [(ngModel)]="accountName" [disabled]="busy()" />
+          <input name="ac" placeholder="Account number" inputmode="numeric"
+                 [(ngModel)]="accountNumber" [disabled]="busy()" />
+          <input name="bc" placeholder="Branch code" inputmode="numeric"
+                 [(ngModel)]="branchCode" [disabled]="busy()" />
+          <input name="rp" placeholder="Reference prefix, e.g. OOPS" [(ngModel)]="refPrefix"
+                 [disabled]="busy()" />
+          <p class="hint">Each member gets a reference built from this prefix and their name.</p>
+          <button class="save" type="button" (click)="saveBank()" [disabled]="busy()">Save banking</button>
+        </section>
+
+        <!-- CG-10: the amounts, and the range for The WTF. -->
+        <section>
+          <h2>What fines cost</h2>
+          @for (t of fineTypes(); track t.id) {
+            <div class="ft">
+              <span class="ftname">{{ t.name }}</span>
+              @if (t.amount_cents !== null) {
+                <input type="number" min="1" [ngModel]="t.amount_cents / 100"
+                       (ngModelChange)="draftAmount[t.id] = $event" [name]="'amt' + t.id"
+                       [disabled]="busy()" />
+                <button type="button" (click)="saveAmount(t)" [disabled]="busy()">Set</button>
+              } @else {
+                <input type="number" min="1" [ngModel]="(t.min_cents ?? 0) / 100"
+                       (ngModelChange)="draftMin[t.id] = $event" [name]="'min' + t.id"
+                       [disabled]="busy()" />
+                <input type="number" min="1" [ngModel]="(t.max_cents ?? 0) / 100"
+                       (ngModelChange)="draftMax[t.id] = $event" [name]="'max' + t.id"
+                       [disabled]="busy()" />
+                <button type="button" (click)="saveRange(t)" [disabled]="busy()">Set range</button>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- CG-9: add, edit and retire the shortcuts. -->
+        <section>
+          <h2>Common fines</h2>
+          @for (c of commons(); track c.id) {
+            <div class="ft">
+              <span class="ftname">{{ c.reason }}</span>
+              <button type="button" (click)="dropCommon(c.id)" [disabled]="busy()">Remove</button>
+            </div>
+          }
+          <div class="ft">
+            <select name="ncft" [(ngModel)]="newCommonType" [disabled]="busy()">
+              @for (t of fineTypes(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+            </select>
+            <input name="ncr" placeholder="Reason" [(ngModel)]="newCommonReason" [disabled]="busy()" />
+            <button type="button" (click)="addCommon()"
+                    [disabled]="busy() || !newCommonReason.trim() || !newCommonType">Add</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>Rulebook</h2>
+          <textarea name="rb" rows="6" placeholder="How this team plays"
+                    [(ngModel)]="rulebook" [disabled]="busy()"></textarea>
+          <p class="hint">Shown to everyone, in your words.</p>
+          <button class="save" type="button" (click)="saveRulebook()" [disabled]="busy()">Save rulebook</button>
+        </section>
+
         <section>
           <h2>Settings</h2>
           <label for="tname">Team name</label>
@@ -175,6 +241,16 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
     .meeting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 8px 12px; padding: 12px 14px; border: 1.5px solid var(--line); margin-bottom: 6px; }
     .mline { margin: 0; font-size: 16px; font-weight: 600; }
+    .ft { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 8px 10px; border: 1px solid var(--line); }
+    .ftname { flex: 1 1 8ch; min-width: 0; font-size: 15px; font-weight: 600; }
+    .ft input, .ft select { width: 7em; min-height: 44px; padding: 0 10px; background: none;
+      color: var(--ink); border: 1.5px solid var(--line); font: 600 15px var(--font-body); }
+    .ft input[name^='ncr'] { flex: 1 1 10ch; width: auto; }
+    .ft button { min-height: 44px; padding: 0 12px; cursor: pointer; background: none;
+      border: 1.5px solid var(--line); color: var(--ink); font: 600 13px var(--font-display); }
+    textarea { padding: 12px; background: none; color: var(--ink); border: 1.5px solid var(--line);
+      font: 400 15px var(--font-body); resize: vertical; }
     .quiet { margin: 0; color: var(--mut); font-size: 15px; }
     .ok { margin: 0; padding: 12px 14px; border-left: 3px solid var(--acc); font-size: 15px; }
     .note { animation: shake 240ms ease-in-out; margin: 0; padding: 12px 14px;
@@ -185,6 +261,7 @@ export class TeamScreen {
   private readonly teams = inject(TeamService);
   private readonly sound = inject(SoundService);
   private readonly supabase = inject(SupabaseService);
+  private readonly fines = inject(FinesService);
 
   readonly themes = THEMES;
   readonly team = signal<Team | null>(null);
@@ -200,6 +277,15 @@ export class TeamScreen {
   when = '';
   place = '';
   repeat = '';
+  readonly fineTypes = signal<FineType[]>([]);
+  readonly commons = signal<CommonFine[]>([]);
+  bankName = ''; accountName = ''; accountNumber = ''; branchCode = ''; refPrefix = '';
+  rulebook = '';
+  newCommonType = '';
+  newCommonReason = '';
+  draftAmount: Record<string, number> = {};
+  draftMin: Record<string, number> = {};
+  draftMax: Record<string, number> = {};
   newName = '';
   readonly newDial = signal(DEFAULT_COUNTRY.code);
   readonly newPhone = signal('');
@@ -219,11 +305,21 @@ export class TeamScreen {
         this.teams.nextMeeting(),
       ]);
       this.meeting.set(meeting);
+      const [types, commons] = await Promise.all([this.fines.fineTypes(), this.fines.commonFines()]);
+      this.fineTypes.set(types);
+      this.commons.set(commons);
+      if (types.length) this.newCommonType = types[0].id;
       this.team.set(team);
       this.members.set(members);
       this.isAdmin.set(me?.role === 'admin');
       if (team) {
         this.teamName = team.name;
+        this.bankName = team.bank_name ?? '';
+        this.accountName = team.account_name ?? '';
+        this.accountNumber = team.account_number ?? '';
+        this.branchCode = team.branch_code ?? '';
+        this.refPrefix = team.pay_reference_prefix ?? '';
+        this.rulebook = team.rulebook ?? '';
         this.windowHours = team.second_window_hours;
         this.themeChoice.set(team.theme);
       }
@@ -232,6 +328,61 @@ export class TeamScreen {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  async saveBank() {
+    await this.run(async () => {
+      await this.teams.setBankDetails({
+        bankName: this.bankName, accountName: this.accountName,
+        accountNumber: this.accountNumber, branchCode: this.branchCode,
+        referencePrefix: this.refPrefix,
+      });
+      this.team.set(await this.teams.team());
+      this.message.set('Banking saved.');
+    });
+  }
+
+  async saveRulebook() {
+    await this.run(async () => {
+      await this.teams.setRulebook(this.rulebook);
+      this.message.set('Rulebook saved.');
+    });
+  }
+
+  async saveAmount(t: FineType) {
+    const rands = this.draftAmount[t.id];
+    await this.run(async () => {
+      await this.fines.setFineTypeAmounts(t.id, Math.round((rands ?? 0) * 100), null, null);
+      this.fineTypes.set(await this.fines.fineTypes());
+      this.message.set(`${t.name} updated.`);
+    });
+  }
+
+  async saveRange(t: FineType) {
+    const lo = this.draftMin[t.id] ?? (t.min_cents ?? 0) / 100;
+    const hi = this.draftMax[t.id] ?? (t.max_cents ?? 0) / 100;
+    await this.run(async () => {
+      await this.fines.setFineTypeAmounts(t.id, null, Math.round(lo * 100), Math.round(hi * 100));
+      this.fineTypes.set(await this.fines.fineTypes());
+      this.message.set(`${t.name} range updated.`);
+    });
+  }
+
+  async addCommon() {
+    await this.run(async () => {
+      await this.fines.upsertCommonFine(null, this.newCommonType, this.newCommonReason);
+      this.newCommonReason = '';
+      this.commons.set(await this.fines.commonFines());
+      this.message.set('Added.');
+    });
+  }
+
+  async dropCommon(id: string) {
+    await this.run(async () => {
+      await this.fines.deleteCommonFine(id);
+      this.commons.set(await this.fines.commonFines());
+      this.message.set('Removed.');
+    });
   }
 
   whenText(m: Meeting) {

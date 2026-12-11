@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { SoundService } from '../core/sound.service';
+import { FinesService } from '../core/fines.service';
 import { SupabaseService } from '../core/supabase.service';
 import {
   Season, THEMES, Team, TeamService, Theme, effectiveSeason,
@@ -20,7 +22,7 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
 @Component({
   selector: 'app-themes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, FormsModule],
   template: `
     <main class="screen">
       <a class="back" routerLink="/team">&larr; Team settings</a>
@@ -110,6 +112,46 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
           </div>
         </section>
 
+        <!-- CG-6: the key, a test, and the rating. The key is write-only: the
+             server never hands it back, so the box always starts empty. -->
+        <section>
+          <h2>Giphy</h2>
+          <div class="toggle">
+            <div>
+              <p class="line">{{ team()?.giphy_enabled ? 'Connected' : 'Not connected' }}</p>
+              <p class="sub2">
+                {{ team()?.giphy_enabled
+                  ? 'Members can add GIFs to fines and comments.'
+                  : 'Add a key to turn on the GIF picker.' }}
+              </p>
+            </div>
+          </div>
+          @if (isAdmin()) {
+            <input name="gkey" type="password" autocomplete="off" placeholder="Giphy API key"
+                   [(ngModel)]="giphyKey" [disabled]="busy()" />
+            <label for="grating">Rating</label>
+            <select id="grating" name="grating" [ngModel]="team()?.giphy_rating"
+                    (ngModelChange)="rating = $event" [disabled]="busy()">
+              <option value="g">G</option>
+              <option value="pg">PG</option>
+              <option value="pg-13">PG-13</option>
+              <option value="r">R</option>
+            </select>
+            <div class="pair">
+              <button type="button" (click)="saveGiphy()" [disabled]="busy() || !giphyKey.trim()">
+                Save key
+              </button>
+              <button type="button" (click)="testGiphy()" [disabled]="busy() || !team()?.giphy_enabled">
+                {{ testing() ? 'Testing...' : 'Test it' }}
+              </button>
+            </div>
+            @if (testResult()) { <p class="hint">{{ testResult() }}</p> }
+            <p class="hint">
+              The key is stored where no browser can read it and is never sent back here.
+            </p>
+          }
+        </section>
+
         <section>
           <h2>Dark mode</h2>
           <div class="toggle">
@@ -160,6 +202,14 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
       cursor: pointer; background: var(--acc); color: var(--on); border: 0;
       font: 600 15px var(--font-display); }
     .toggle button:disabled { opacity: 0.5; cursor: default; }
+    input, select { min-height: 48px; padding: 0 12px; background: none; color: var(--ink);
+      border: 1.5px solid var(--line); font: 600 16px var(--font-body); }
+    label { font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--mut); }
+    .pair { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pair button { flex: 1 1 10ch; min-height: 48px; cursor: pointer; border: 0;
+      background: var(--acc); color: var(--on); font: 600 15px var(--font-display); }
+    .pair button:last-child { background: none; border: 1.5px solid var(--line); color: var(--ink); }
     .note { animation: shake 240ms ease-in-out; margin: 0; padding: 12px 14px;
       border-left: 3px solid var(--hot); font-size: 15px; }
   `,
@@ -168,6 +218,7 @@ export class Themes {
   private readonly teams = inject(TeamService);
   private readonly supabase = inject(SupabaseService);
   private readonly sound = inject(SoundService);
+  private readonly fines = inject(FinesService);
 
   readonly animals = ANIMALS;
   readonly team = signal<Team | null>(null);
@@ -177,6 +228,10 @@ export class Themes {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+  readonly testing = signal(false);
+  readonly testResult = signal<string | null>(null);
+  giphyKey = '';
+  rating = '';
 
   constructor() {
     this.mode.set(this.teams.mode());
@@ -222,6 +277,42 @@ export class Themes {
 
   async toggleSound() {
     await this.save({ soundOn: !this.team()?.sound_on });
+  }
+
+  async saveGiphy() {
+    this.busy.set(true);
+    this.error.set(null);
+    this.testResult.set(null);
+    try {
+      await this.teams.setGiphyKey(this.giphyKey.trim(), this.rating || undefined);
+      // Cleared immediately: it is write-only, and nothing should hold it here.
+      this.giphyKey = '';
+      this.team.set(await this.teams.team());
+      this.sound.issued();
+    } catch (e) {
+      this.error.set(this.msg(e));
+      this.sound.nope();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** CG-6: prove the key works, by asking the proxy for trending. */
+  async testGiphy() {
+    this.testing.set(true);
+    this.testResult.set(null);
+    this.error.set(null);
+    try {
+      const gifs = await this.fines.searchGifs('');
+      this.testResult.set(
+        gifs.length > 0 ? `Working. Giphy returned ${gifs.length} GIFs.` : 'Giphy answered, but sent nothing back.',
+      );
+    } catch (e) {
+      this.error.set(this.msg(e));
+      this.sound.nope();
+    } finally {
+      this.testing.set(false);
+    }
   }
 
   /** Each member's own, so it never touches the team row. */

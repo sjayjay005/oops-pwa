@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Fine, FinesService, rands } from '../core/fines.service';
+import { Comment, Fine, FinesService, Gif, rands } from '../core/fines.service';
+import { TeamService } from '../core/team.service';
+import { MediaService } from '../core/media.service';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
 
@@ -32,6 +34,23 @@ import { SoundService } from '../core/sound.service';
         </header>
 
         <p class="reason">{{ fine()!.reason }}</p>
+
+        <!-- EV-4/EV-5: seconders and voters see the proof before they act. -->
+        @if (proofUrl()) {
+          <figure class="proof">
+            @if (fine()!.proof_kind === 'video') {
+              <video [src]="proofUrl()!" controls muted playsinline></video>
+            } @else {
+              <img [src]="proofUrl()!" alt="Proof attached to this fine" />
+            }
+            <figcaption>
+              Proof &middot; team only
+              @if (canRemoveProof()) {
+                <button type="button" (click)="dropProof()" [disabled]="busy()">Remove</button>
+              }
+            </figcaption>
+          </figure>
+        }
 
         <dl class="facts">
           <dt>Issued by</dt>
@@ -89,6 +108,64 @@ import { SoundService } from '../core/sound.service';
         }
       }
 
+      <!-- CG-1: a comment thread beneath every fine; anyone may post. -->
+      <section class="thread">
+        <h2>{{ comments().length }} {{ comments().length === 1 ? 'comment' : 'comments' }}</h2>
+
+        @for (c of comments(); track c.id) {
+          <div class="comment">
+            <div class="said">
+              <p class="author">{{ c.member?.display_name }}</p>
+              @if (c.body) { <p class="text">{{ c.body }}</p> }
+              @if (c.gif_url) {
+                <img class="gif" [src]="c.gif_url" [alt]="'GIF from ' + c.member?.display_name" loading="lazy" />
+              }
+            </div>
+            @if (canDelete(c)) {
+              <button class="del" type="button" (click)="removeComment(c)" [disabled]="busy()"
+                      [attr.aria-label]="'Delete comment by ' + c.member?.display_name">&times;</button>
+            }
+          </div>
+        }
+
+        <form class="say" (ngSubmit)="comment()">
+          @if (pickedGif(); as g) {
+            <div class="chosen">
+              <img [src]="g.preview" alt="" />
+              <button type="button" (click)="pickedGif.set(null)" aria-label="Remove GIF">&times;</button>
+            </div>
+          }
+          <div class="sayrow">
+            <input name="say" placeholder="Say something" [(ngModel)]="draft" [disabled]="busy()" />
+            @if (giphyOn()) {
+              <button class="gifbtn" type="button" (click)="togglePicker()" [disabled]="busy()">GIF</button>
+            }
+            <button type="submit" [disabled]="busy() || (!draft.trim() && !pickedGif())">Post</button>
+          </div>
+        </form>
+
+        @if (picking()) {
+          <div class="picker">
+            <input name="gq" placeholder="Search Giphy" [(ngModel)]="gifQuery"
+                   (keyup.enter)="searchGifs()" [disabled]="searching()" />
+            <button type="button" (click)="searchGifs()" [disabled]="searching()">
+              {{ searching() ? '...' : 'Search' }}
+            </button>
+            <div class="results">
+              @for (g of gifs(); track g.id) {
+                <button type="button" (click)="choose(g)">
+                  <img [src]="g.preview" [alt]="g.title" loading="lazy" />
+                </button>
+              }
+              @if (!searching() && gifs().length === 0) {
+                <p class="hint">Nothing yet. Search for something.</p>
+              }
+            </div>
+            <p class="hint">Powered by Giphy. The team's rating setting applies.</p>
+          </div>
+        }
+      </section>
+
       @if (error()) {
         <p class="note" role="alert">{{ error() }}</p>
       }
@@ -123,6 +200,48 @@ import { SoundService } from '../core/sound.service';
       letter-spacing: 0.08em; text-transform: uppercase; }
     button:disabled { opacity: 0.5; cursor: default; }
     .quiet { margin: 0; color: var(--mut); font-size: 15px; }
+    .proof { margin: 0; border: 1.5px solid var(--line); }
+    .proof img, .proof video { display: block; width: 100%; height: auto; max-height: 60vh;
+      object-fit: contain; background: #000; }
+    .proof figcaption { display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 10px; font: 600 11px var(--font-display);
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--mut); }
+    .proof figcaption button { min-height: 32px; padding: 0 10px; cursor: pointer; background: none;
+      border: 1px solid var(--line); color: var(--ink); font: 600 11px var(--font-display); }
+    .thread { display: flex; flex-direction: column; gap: 8px; }
+    .thread h2 { margin: 0; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--mut); }
+    .comment { display: flex; gap: 8px; align-items: flex-start;
+      padding: 10px 12px; border: 1px solid var(--line); }
+    .said { flex: 1; min-width: 0; }
+    .author { margin: 0; font: 600 13px var(--font-display); letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--mut); }
+    .text { margin: 2px 0 0; font-size: 15px; }
+    .gif { margin-top: 6px; max-width: 100%; height: auto; display: block; }
+    .del { flex: none; min-width: 32px; min-height: 32px; cursor: pointer; background: none;
+      border: 1px solid var(--line); color: var(--mut); font-size: 18px; line-height: 1; }
+    .say { display: flex; flex-direction: column; gap: 6px; }
+    .sayrow { display: flex; gap: 6px; }
+    .sayrow input { flex: 1; min-width: 0; min-height: 48px; padding: 0 12px; background: none;
+      color: var(--ink); border: 1.5px solid var(--line); font: 400 16px var(--font-body); }
+    .sayrow button { flex: none; min-height: 48px; padding: 0 16px; cursor: pointer; border: 0;
+      background: var(--acc); color: var(--on); font: 600 15px var(--font-display); }
+    .gifbtn { background: none !important; border: 1.5px solid var(--line) !important;
+      color: var(--ink) !important; }
+    .chosen { position: relative; align-self: flex-start; }
+    .chosen img { max-width: 160px; display: block; }
+    .chosen button { position: absolute; top: 0; right: 0; min-width: 32px; min-height: 32px;
+      cursor: pointer; background: var(--bg); border: 1px solid var(--line); color: var(--ink); }
+    .picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px;
+      border: 1.5px solid var(--line); }
+    .picker > input { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; background: none;
+      color: var(--ink); border: 1.5px solid var(--line); font: 400 15px var(--font-body); }
+    .picker > button { min-height: 44px; padding: 0 14px; cursor: pointer; border: 0;
+      background: var(--acc); color: var(--on); font: 600 14px var(--font-display); }
+    .results { flex: 1 0 100%; display: grid; gap: 4px; max-height: 260px; overflow-y: auto;
+      grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+    .results button { padding: 0; cursor: pointer; background: none; border: 1px solid var(--line); }
+    .results img { width: 100%; height: 90px; object-fit: cover; display: block; }
     .dispute { display: flex; flex-direction: column; gap: 8px; }
     .dispute label { font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
@@ -143,6 +262,8 @@ export class FineDetail implements OnInit {
   private readonly fines = inject(FinesService);
   private readonly supabase = inject(SupabaseService);
   private readonly sound = inject(SoundService);
+  private readonly teams = inject(TeamService);
+  private readonly media = inject(MediaService);
 
   /** Bound from the route by withComponentInputBinding. */
   readonly id = input.required<string>();
@@ -154,6 +275,16 @@ export class FineDetail implements OnInit {
   readonly justSeconded = signal(false);
   readonly disputing = signal(false);
   why = '';
+  readonly comments = signal<Comment[]>([]);
+  readonly giphyOn = signal(false);
+  readonly picking = signal(false);
+  readonly searching = signal(false);
+  readonly gifs = signal<Gif[]>([]);
+  readonly pickedGif = signal<Gif | null>(null);
+  readonly proofUrl = signal<string | null>(null);
+  private readonly isAdmin = signal(false);
+  draft = '';
+  gifQuery = '';
   private readonly myId = signal<string | null>(null);
 
   readonly money = rands;
@@ -169,9 +300,19 @@ export class FineDetail implements OnInit {
 
   private async load() {
     try {
-      const [me, f] = await Promise.all([this.supabase.currentMember(), this.fines.fine(this.id())]);
+      const [me, f, comments, team] = await Promise.all([
+        this.supabase.currentMember(),
+        this.fines.fine(this.id()),
+        this.fines.comments(this.id()),
+        this.teams.team(),
+      ]);
       this.myId.set(me?.id ?? null);
+      this.isAdmin.set(me?.role === 'admin');
       this.fine.set(f);
+      this.comments.set(comments);
+      // CG-5: the picker appears only when Giphy is configured.
+      this.giphyOn.set(team?.giphy_enabled ?? false);
+      this.proofUrl.set(await this.media.url('proof', f?.proof_ref ?? null));
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not load the fine.');
     } finally {
@@ -227,6 +368,88 @@ export class FineDetail implements OnInit {
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not raise the dispute.');
       this.sound.nope();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** CG-2: your own, or anyone's if you are the admin. */
+  canDelete(c: Comment): boolean {
+    return c.member?.id === this.myId() || this.isAdmin();
+  }
+
+  async comment() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.fines.addComment(this.id(), this.draft.trim() || null, this.pickedGif()?.url ?? null);
+      this.draft = '';
+      this.pickedGif.set(null);
+      this.picking.set(false);
+      this.comments.set(await this.fines.comments(this.id()));
+      this.sound.tap();
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not post that.');
+      this.sound.nope();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async removeComment(c: Comment) {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.fines.deleteComment(c.id);
+      this.comments.set(await this.fines.comments(this.id()));
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not delete that.');
+      this.sound.nope();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  togglePicker() {
+    const next = !this.picking();
+    this.picking.set(next);
+    // Open on trending, which is what an empty search returns.
+    if (next && this.gifs().length === 0) void this.searchGifs();
+  }
+
+  async searchGifs() {
+    this.searching.set(true);
+    this.error.set(null);
+    try {
+      this.gifs.set(await this.fines.searchGifs(this.gifQuery.trim()));
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not reach Giphy.');
+    } finally {
+      this.searching.set(false);
+    }
+  }
+
+  choose(g: Gif) {
+    this.pickedGif.set(g);
+    this.picking.set(false);
+    this.sound.tap();
+  }
+
+  /** EV-8: the issuer or an admin. */
+  canRemoveProof(): boolean {
+    const f = this.fine();
+    return !!f?.proof_ref && (f.issuer?.id === this.myId() || this.isAdmin());
+  }
+
+  async dropProof() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.media.removeFineProof(this.id());
+      this.proofUrl.set(null);
+      this.fine.set(await this.fines.fine(this.id()));
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not remove the proof.');
     } finally {
       this.busy.set(false);
     }

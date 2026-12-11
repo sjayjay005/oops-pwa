@@ -4,6 +4,8 @@ import { Router, RouterLink } from '@angular/router';
 import { CommonFine, FineType, FinesService, Member, rands } from '../core/fines.service';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
+import { MediaService } from '../core/media.service';
+import { TeamService } from '../core/team.service';
 
 /** Who, what, why. The database decides whether it is allowed. */
 @Component({
@@ -80,6 +82,21 @@ import { SoundService } from '../core/sound.service';
             </select>
           }
 
+          <!-- EV-1/EV-2: proof is optional; the reason stays mandatory. -->
+          <label>Proof</label>
+          <div class="proof">
+            <label class="file">
+              {{ proofFile ? 'Change' : 'Add a photo or video' }}
+              <input type="file" accept="image/*,video/*" capture="environment"
+                     (change)="pickProof($event)" [disabled]="busy()" />
+            </label>
+            @if (proofFile) {
+              <span class="pname">{{ proofFile.name }}</span>
+              <button type="button" (click)="clearProof()" [disabled]="busy()">Remove</button>
+            }
+          </div>
+          <p class="hint">Optional. Video is capped at 30 seconds.</p>
+
           <label for="reason">Reason</label>
           <textarea
             id="reason"
@@ -124,6 +141,15 @@ import { SoundService } from '../core/sound.service';
     textarea { resize: vertical; }
     select:focus-visible, input:focus-visible, textarea:focus-visible { border-color: var(--acc); }
     .hint { margin: 0; font-size: 14px; color: var(--mut); }
+    .proof { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .proof .file { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center;
+      cursor: pointer; background: none; border: 1.5px solid var(--line); color: var(--ink);
+      font: 600 14px var(--font-display); text-transform: none; letter-spacing: 0; }
+    .proof .file input { display: none; }
+    .pname { font-size: 13px; color: var(--mut); max-width: 16ch; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap; }
+    .proof button { min-height: 44px; padding: 0 12px; cursor: pointer; background: none;
+      border: 1.5px solid var(--line); color: var(--ink); font: 600 13px var(--font-display); }
     button[type='submit'] { margin-top: 12px; padding: 16px; border: none; cursor: pointer;
       background: var(--acc); color: var(--on);
       font: 700 16px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -137,6 +163,8 @@ export class Issue {
   private readonly supabase = inject(SupabaseService);
   private readonly router = inject(Router);
   private readonly sound = inject(SoundService);
+  private readonly media = inject(MediaService);
+  private readonly teams = inject(TeamService);
 
   readonly members = signal<Member[]>([]);
   readonly types = signal<FineType[]>([]);
@@ -151,6 +179,7 @@ export class Issue {
   reason = '';
   split: 'each' | 'split' = 'each';
   amountRands: number | null = null;
+  proofFile: File | null = null;
 
   readonly money = rands;
 
@@ -198,6 +227,21 @@ export class Issue {
     return Math.floor((this.selectedType()?.max_cents ?? 0) / 100);
   }
 
+  async pickProof(event: Event) {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    if (file && (await this.media.videoTooLong(file))) {
+      this.error.set('That video is longer than 30 seconds.');
+      (event.target as HTMLInputElement).value = '';
+      return;
+    }
+    this.error.set(null);
+    this.proofFile = file;
+  }
+
+  clearProof() {
+    this.proofFile = null;
+  }
+
   toggle(id: string) {
     const next = new Set(this.picked());
     if (next.has(id)) next.delete(id);
@@ -225,6 +269,20 @@ export class Issue {
           ? Math.round(this.amountRands * 100)
           : null,
       });
+      // Proof is uploaded after the fine exists: its id is part of the path,
+      // and a fine without proof is still a fine, so a failure here must not
+      // lose the fine itself.
+      if (this.proofFile) {
+        try {
+          const team = await this.teams.team();
+          if (team) {
+            const { path, kind } = await this.media.uploadProof(team.id, id, this.proofFile);
+            await this.media.setFineProof(id, kind, path);
+          }
+        } catch {
+          this.error.set('The fine was issued, but the proof did not upload.');
+        }
+      }
       this.sound.issued();
       await this.router.navigate(['/fine', id]);
     } catch (e) {
