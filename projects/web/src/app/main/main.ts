@@ -54,7 +54,7 @@ import { SupabaseService } from '../core/supabase.service';
           <p class="label">{{ owed() === 0 ? "You're square with the pot" : 'You owe the pot' }}</p>
           <p class="figure">{{ money(owed()) }}</p>
           @if (owed() > 0) {
-            <a class="cta" routerLink="/tab">Pay up</a>
+            <a class="cta" routerLink="/pay">Pay up</a>
           }
         </section>
 

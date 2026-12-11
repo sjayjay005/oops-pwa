@@ -53,5 +53,20 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./profile/profile').then((m) => m.Profile),
   },
+  {
+    path: 'stats',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/stats').then((m) => m.Stats),
+  },
+  {
+    path: 'pay',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/pay').then((m) => m.Pay),
+  },
+  {
+    path: 'ledger',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/ledger').then((m) => m.Ledger),
+  },
   { path: '**', redirectTo: '' },
 ];

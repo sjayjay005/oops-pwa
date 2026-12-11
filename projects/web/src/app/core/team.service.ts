@@ -17,6 +17,23 @@ export interface Team {
   /** Whether a Giphy key exists, without revealing it (CG-5). */
   giphy_enabled: boolean;
   giphy_rating: 'g' | 'pg' | 'pg-13' | 'r';
+  bank_name: string | null;
+  account_name: string | null;
+  account_number: string | null;
+  branch_code: string | null;
+  pay_reference_prefix: string | null;
+  rulebook: string | null;
+}
+
+export interface PotEntry {
+  id: string;
+  direction: 'in' | 'out';
+  amount_cents: number;
+  description: string;
+  occurred_on: string;
+  receipt_path: string | null;
+  recorder: { display_name: string } | null;
+  approver: { display_name: string } | null;
 }
 
 export interface Season {
@@ -78,7 +95,7 @@ export class TeamService {
     const { data, error } = await this.db
       .from('team')
       .select(
-        'id, name, theme, second_window_hours, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating',
+        'id, name, theme, second_window_hours, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
       )
       .maybeSingle();
     if (error) throw error;
@@ -146,6 +163,55 @@ export class TeamService {
       p_key: key,
       p_rating: rating ?? null,
     });
+    if (error) throw error;
+  }
+
+  /** PL-1: newest first, with a running balance worked out on the way in. */
+  async ledger(): Promise<PotEntry[]> {
+    const { data, error } = await this.db
+      .from('pot_entry')
+      .select(
+        'id, direction, amount_cents, description, occurred_on, receipt_path, recorder:member!pot_entry_recorded_by_fkey(display_name), approver:member!pot_entry_approved_by_fkey(display_name)',
+      )
+      .order('occurred_on', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    return (data ?? []) as unknown as PotEntry[];
+  }
+
+  async addPotEntry(direction: 'in' | 'out', amountCents: number, description: string): Promise<string> {
+    const { data, error } = await this.db.rpc('add_pot_entry', {
+      p_direction: direction,
+      p_amount_cents: amountCents,
+      p_description: description,
+      p_occurred_on: null,
+      p_receipt_path: null,
+    });
+    if (error) throw error;
+    return data as unknown as string;
+  }
+
+  async approvePotEntry(id: string): Promise<void> {
+    const { error } = await this.db.rpc('approve_pot_entry', { p_entry_id: id });
+    if (error) throw error;
+  }
+
+  async setBankDetails(p: {
+    bankName?: string; accountName?: string; accountNumber?: string;
+    branchCode?: string; referencePrefix?: string;
+  }): Promise<void> {
+    const { error } = await this.db.rpc('set_bank_details', {
+      p_bank_name: p.bankName ?? null,
+      p_account_name: p.accountName ?? null,
+      p_account_number: p.accountNumber ?? null,
+      p_branch_code: p.branchCode ?? null,
+      p_reference_prefix: p.referencePrefix ?? null,
+    });
+    if (error) throw error;
+  }
+
+  async setRulebook(text: string): Promise<void> {
+    const { error } = await this.db.rpc('set_rulebook', { p_text: text });
     if (error) throw error;
   }
 

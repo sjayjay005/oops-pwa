@@ -288,6 +288,29 @@ export class FinesService {
     return ((data as { gifs?: Gif[] })?.gifs ?? []) as Gif[];
   }
 
+  async setFineTypeAmounts(
+    id: string, amountCents: number | null, minCents: number | null, maxCents: number | null,
+  ): Promise<void> {
+    const { error } = await this.db.rpc('set_fine_type_amounts', {
+      p_fine_type_id: id, p_amount_cents: amountCents,
+      p_min_cents: minCents, p_max_cents: maxCents,
+    });
+    if (error) throw error;
+  }
+
+  async upsertCommonFine(id: string | null, fineTypeId: string, reason: string): Promise<string> {
+    const { data, error } = await this.db.rpc('upsert_common_fine', {
+      p_id: id, p_fine_type_id: fineTypeId, p_reason: reason, p_sort: 0,
+    });
+    if (error) throw error;
+    return data as unknown as string;
+  }
+
+  async deleteCommonFine(id: string): Promise<void> {
+    const { error } = await this.db.rpc('delete_common_fine', { p_id: id });
+    if (error) throw error;
+  }
+
   async second(fineId: string): Promise<void> {
     const { error } = await this.db.rpc('second_fine', { p_fine_id: fineId });
     if (error) throw error;
