@@ -36,6 +36,8 @@ export interface Fine {
   created_at: string;
   expires_at: string;
   validated_at: string | null;
+  proof_kind: 'photo' | 'video' | 'gif' | null;
+  proof_ref: string | null;
   fine_type: { name: string } | null;
   issuer: { id: string; display_name: string } | null;
   fine_offender: { share_cents: number; state: FineState; member: { id: string; display_name: string } | null }[];
@@ -45,7 +47,7 @@ export interface Fine {
 /** The issuer is disambiguated by constraint name: member is reachable from
  *  fine three ways, so PostgREST cannot guess which one is meant. */
 const FINE_SELECT = `
-  id, amount_cents, split, reason, state, created_at, expires_at, validated_at,
+  id, amount_cents, split, reason, state, created_at, expires_at, validated_at, proof_kind, proof_ref,
   fine_type ( name ),
   issuer:member!fine_issuer_id_fkey ( id, display_name ),
   fine_offender ( share_cents, state, member ( id, display_name ) ),

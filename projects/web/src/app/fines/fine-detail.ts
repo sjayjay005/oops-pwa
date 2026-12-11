@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Comment, Fine, FinesService, Gif, rands } from '../core/fines.service';
 import { TeamService } from '../core/team.service';
+import { MediaService } from '../core/media.service';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
 
@@ -33,6 +34,23 @@ import { SoundService } from '../core/sound.service';
         </header>
 
         <p class="reason">{{ fine()!.reason }}</p>
+
+        <!-- EV-4/EV-5: seconders and voters see the proof before they act. -->
+        @if (proofUrl()) {
+          <figure class="proof">
+            @if (fine()!.proof_kind === 'video') {
+              <video [src]="proofUrl()!" controls muted playsinline></video>
+            } @else {
+              <img [src]="proofUrl()!" alt="Proof attached to this fine" />
+            }
+            <figcaption>
+              Proof &middot; team only
+              @if (canRemoveProof()) {
+                <button type="button" (click)="dropProof()" [disabled]="busy()">Remove</button>
+              }
+            </figcaption>
+          </figure>
+        }
 
         <dl class="facts">
           <dt>Issued by</dt>
@@ -182,6 +200,14 @@ import { SoundService } from '../core/sound.service';
       letter-spacing: 0.08em; text-transform: uppercase; }
     button:disabled { opacity: 0.5; cursor: default; }
     .quiet { margin: 0; color: var(--mut); font-size: 15px; }
+    .proof { margin: 0; border: 1.5px solid var(--line); }
+    .proof img, .proof video { display: block; width: 100%; height: auto; max-height: 60vh;
+      object-fit: contain; background: #000; }
+    .proof figcaption { display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 10px; font: 600 11px var(--font-display);
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--mut); }
+    .proof figcaption button { min-height: 32px; padding: 0 10px; cursor: pointer; background: none;
+      border: 1px solid var(--line); color: var(--ink); font: 600 11px var(--font-display); }
     .thread { display: flex; flex-direction: column; gap: 8px; }
     .thread h2 { margin: 0; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
@@ -237,6 +263,7 @@ export class FineDetail implements OnInit {
   private readonly supabase = inject(SupabaseService);
   private readonly sound = inject(SoundService);
   private readonly teams = inject(TeamService);
+  private readonly media = inject(MediaService);
 
   /** Bound from the route by withComponentInputBinding. */
   readonly id = input.required<string>();
@@ -254,6 +281,7 @@ export class FineDetail implements OnInit {
   readonly searching = signal(false);
   readonly gifs = signal<Gif[]>([]);
   readonly pickedGif = signal<Gif | null>(null);
+  readonly proofUrl = signal<string | null>(null);
   private readonly isAdmin = signal(false);
   draft = '';
   gifQuery = '';
@@ -284,6 +312,7 @@ export class FineDetail implements OnInit {
       this.comments.set(comments);
       // CG-5: the picker appears only when Giphy is configured.
       this.giphyOn.set(team?.giphy_enabled ?? false);
+      this.proofUrl.set(await this.media.url('proof', f?.proof_ref ?? null));
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not load the fine.');
     } finally {
@@ -404,6 +433,26 @@ export class FineDetail implements OnInit {
     this.pickedGif.set(g);
     this.picking.set(false);
     this.sound.tap();
+  }
+
+  /** EV-8: the issuer or an admin. */
+  canRemoveProof(): boolean {
+    const f = this.fine();
+    return !!f?.proof_ref && (f.issuer?.id === this.myId() || this.isAdmin());
+  }
+
+  async dropProof() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.media.removeFineProof(this.id());
+      this.proofUrl.set(null);
+      this.fine.set(await this.fines.fine(this.id()));
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not remove the proof.');
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   label(state: string): string {
