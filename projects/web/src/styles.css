@@ -23,8 +23,23 @@
 [data-theme='buffalo'] { --bg: #160f0d; --ink: #fbede7; --mut: #c7aba0; --acc: #e07a4f; --on: #160f0d; --line: #5a3d33; }
 [data-theme='buffalo'][data-mode='light'] { --bg: #fbf2ee; --ink: #2a1610; --mut: #6f5046; --acc: #9c3f17; --on: #fff; --line: #d4b9ad; --hot: #b3123a; }
 
+/* Without this, padding is added on top of a computed width, so any stretched
+   control with padding overflows its container by the padding. */
+*, *::before, *::after { box-sizing: border-box; }
+
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-body); }
 a { color: inherit; }
-button, input, textarea { font: inherit; color: inherit; border-radius: 0; }
+/* select belongs here too: without it the control keeps the browser's default
+   black text, which is invisible on the dark themes. */
+button, input, textarea, select { font: inherit; color: inherit; border-radius: 0; }
+/* The dropdown list is drawn by the OS, so the options need their own colours. */
+option { background: var(--bg); color: var(--ink); }
 :focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Screens rise in on arrival. Everything is visible at rest: the animation runs
+   from a drawn state, never from opacity 0, so a stalled frame still reads. */
+@keyframes rise { from { opacity: 0.4; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 50% { transform: scale(1.06); } }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }

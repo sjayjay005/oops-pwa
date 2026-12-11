@@ -1,0 +1,134 @@
+import { Injectable, inject } from '@angular/core';
+import { SupabaseService } from './supabase.service';
+
+export type FineState =
+  | 'proposed' | 'valid' | 'disputed' | 'upheld' | 'overturned'
+  | 'payment_pending' | 'paid' | 'buried' | 'withdrawn';
+
+export interface Member {
+  id: string;
+  display_name: string;
+  role: string;
+}
+
+export interface FineType {
+  id: string;
+  name: string;
+  amount_cents: number | null;
+  min_cents: number | null;
+  max_cents: number | null;
+  sort: number;
+}
+
+export interface CommonFine {
+  id: string;
+  reason: string;
+  fine_type_id: string;
+  sort: number;
+}
+
+export interface Fine {
+  id: string;
+  amount_cents: number;
+  split: 'each' | 'split';
+  reason: string;
+  state: FineState;
+  created_at: string;
+  expires_at: string;
+  fine_type: { name: string } | null;
+  issuer: { id: string; display_name: string } | null;
+  fine_offender: { share_cents: number; state: FineState; member: { id: string; display_name: string } | null }[];
+  fine_second: { member_id: string }[];
+}
+
+/** The issuer is disambiguated by constraint name: member is reachable from
+ *  fine three ways, so PostgREST cannot guess which one is meant. */
+const FINE_SELECT = `
+  id, amount_cents, split, reason, state, created_at, expires_at,
+  fine_type ( name ),
+  issuer:member!fine_issuer_id_fkey ( id, display_name ),
+  fine_offender ( share_cents, state, member ( id, display_name ) ),
+  fine_second ( member_id )
+`;
+
+/** Cents to rands. Whole rands lose the decimals, because R5 reads better than R5.00. */
+export function rands(cents: number): string {
+  return cents % 100 === 0 ? `R${cents / 100}` : `R${(cents / 100).toFixed(2)}`;
+}
+
+@Injectable({ providedIn: 'root' })
+export class FinesService {
+  private readonly supabase = inject(SupabaseService);
+  private get db() {
+    return this.supabase.client;
+  }
+
+  async feed(): Promise<Fine[]> {
+    const { data, error } = await this.db
+      .from('fine')
+      .select(FINE_SELECT)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    return (data ?? []) as unknown as Fine[];
+  }
+
+  async fine(id: string): Promise<Fine | null> {
+    const { data, error } = await this.db.from('fine').select(FINE_SELECT).eq('id', id).maybeSingle();
+    if (error) throw error;
+    return (data as unknown as Fine) ?? null;
+  }
+
+  async members(): Promise<Member[]> {
+    const { data, error } = await this.db
+      .from('member')
+      .select('id, display_name, role')
+      .eq('active', true)
+      .order('display_name');
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  async fineTypes(): Promise<FineType[]> {
+    const { data, error } = await this.db
+      .from('fine_type')
+      .select('id, name, amount_cents, min_cents, max_cents, sort')
+      .eq('active', true)
+      .order('sort');
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  async commonFines(): Promise<CommonFine[]> {
+    const { data, error } = await this.db
+      .from('common_fine')
+      .select('id, reason, fine_type_id, sort')
+      .order('sort');
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  /** Returns the new fine's id. Every rule is enforced inside the function. */
+  async issue(args: {
+    fineTypeId: string;
+    memberIds: string[];
+    reason: string;
+    split: 'each' | 'split';
+    amountCents?: number | null;
+  }): Promise<string> {
+    const { data, error } = await this.db.rpc('issue_fine', {
+      p_fine_type_id: args.fineTypeId,
+      p_member_ids: args.memberIds,
+      p_reason: args.reason,
+      p_split: args.split,
+      p_amount_cents: args.amountCents ?? null,
+    });
+    if (error) throw error;
+    return data as unknown as string;
+  }
+
+  async second(fineId: string): Promise<void> {
+    const { error } = await this.db.rpc('second_fine', { p_fine_id: fineId });
+    if (error) throw error;
+  }
+}

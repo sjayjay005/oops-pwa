@@ -2,21 +2,22 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SupabaseService } from '../core/supabase.service';
+import { SoundService } from '../core/sound.service';
 
 /** Countries Africa's Talking routes to, plus the two most common diaspora codes. */
 const DIAL_CODES = [
-  { code: '+27', label: 'South Africa' },
-  { code: '+264', label: 'Namibia' },
-  { code: '+267', label: 'Botswana' },
-  { code: '+263', label: 'Zimbabwe' },
-  { code: '+260', label: 'Zambia' },
-  { code: '+258', label: 'Mozambique' },
-  { code: '+266', label: 'Lesotho' },
-  { code: '+268', label: 'Eswatini' },
-  { code: '+254', label: 'Kenya' },
-  { code: '+234', label: 'Nigeria' },
-  { code: '+44', label: 'United Kingdom' },
-  { code: '+1', label: 'United States' },
+  { code: '+27', flag: '\u{1F1FF}\u{1F1E6}', label: 'South Africa' },
+  { code: '+264', flag: '\u{1F1F3}\u{1F1E6}', label: 'Namibia' },
+  { code: '+267', flag: '\u{1F1E7}\u{1F1FC}', label: 'Botswana' },
+  { code: '+263', flag: '\u{1F1FF}\u{1F1FC}', label: 'Zimbabwe' },
+  { code: '+260', flag: '\u{1F1FF}\u{1F1F2}', label: 'Zambia' },
+  { code: '+258', flag: '\u{1F1F2}\u{1F1FF}', label: 'Mozambique' },
+  { code: '+266', flag: '\u{1F1F1}\u{1F1F8}', label: 'Lesotho' },
+  { code: '+268', flag: '\u{1F1F8}\u{1F1FF}', label: 'Eswatini' },
+  { code: '+254', flag: '\u{1F1F0}\u{1F1EA}', label: 'Kenya' },
+  { code: '+234', flag: '\u{1F1F3}\u{1F1EC}', label: 'Nigeria' },
+  { code: '+44', flag: '\u{1F1EC}\u{1F1E7}', label: 'United Kingdom' },
+  { code: '+1', flag: '\u{1F1FA}\u{1F1F8}', label: 'United States' },
 ];
 
 /** Phone number, then the PIN we texted. Two steps, one screen. */
@@ -44,7 +45,7 @@ const DIAL_CODES = [
               [disabled]="busy()"
             >
               @for (c of dialCodes; track c.code) {
-                <option [value]="c.code">{{ c.code }} &nbsp;{{ c.label }}</option>
+                <option [value]="c.code">{{ c.flag }} {{ c.code }} {{ c.label }}</option>
               }
             </select>
             <input
@@ -87,11 +88,9 @@ const DIAL_CODES = [
               [disabled]="busy()"
               required
             />
-            @if (canReadClipboard) {
-              <button class="paste" type="button" (click)="pasteFromClipboard()" [disabled]="busy()">
-                Paste
-              </button>
-            }
+            <button class="paste" type="button" (click)="pasteFromClipboard()" [disabled]="busy()">
+              Paste
+            </button>
           </div>
           <p class="hint">Paste the whole message if it's easier &mdash; we'll pick out the digits.</p>
           <button type="submit" [disabled]="busy() || !pin">
@@ -110,10 +109,11 @@ const DIAL_CODES = [
   `,
   styles: `
     main { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center;
-      padding: 0 32px; max-width: 480px; margin: 0 auto; }
+      padding: 0 32px; max-width: 480px; margin: 0 auto; animation: rise 260ms ease-out; }
     h1 { margin: 0 0 4px; display: flex; align-items: flex-end; gap: 4px;
       font: 700 72px/1 var(--font-display); letter-spacing: -1px; }
     .eye { width: 54px; height: 54px; margin-bottom: 5px; flex: none; border-radius: 50%;
+      animation: blink 6s ease-in-out infinite;
       display: grid; place-items: center;
       background: repeating-linear-gradient(118deg, var(--ink) 0 4px, transparent 4px 8px); }
     .hole { position: relative; width: 25px; height: 25px; border-radius: 50%; background: var(--bg); }
@@ -125,9 +125,9 @@ const DIAL_CODES = [
       text-transform: uppercase; color: var(--mut); }
     .row { display: flex; gap: 8px; }
     .row input { flex: 1; min-width: 0; }
-    select, input { padding: 14px 16px; background: transparent; border: 2px solid var(--line);
-      font-size: 18px; }
-    select { flex: none; max-width: 7.5em; }
+    select, input { padding: 14px 16px; background: var(--bg); color: var(--ink);
+      border: 2px solid var(--line); font-size: 18px; }
+    select { flex: none; max-width: 8.5em; }
     select:focus-visible, input:focus-visible { border-color: var(--acc); }
     .hint { margin: 0; font-size: 14px; color: var(--mut); min-height: 1.3em; }
     .hint b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -141,13 +141,14 @@ const DIAL_CODES = [
     .paste:hover:not(:disabled) { border-color: var(--ink); }
     .link { margin-top: 20px; padding: 0; background: none; border: none; cursor: pointer;
       color: var(--mut); text-decoration: underline; font-size: 15px; align-self: flex-start; }
-    .error { margin-top: 20px; padding: 12px 14px; border-left: 3px solid var(--hot);
+    .error { animation: shake 240ms ease-in-out; margin-top: 20px; padding: 12px 14px; border-left: 3px solid var(--hot);
       color: var(--ink); font-size: 15px; }
   `,
 })
 export class SignIn {
   private readonly supabase = inject(SupabaseService);
   private readonly router = inject(Router);
+  private readonly sound = inject(SoundService);
 
   readonly dialCodes = DIAL_CODES;
   readonly step = signal<'phone' | 'pin'>('phone');
@@ -157,10 +158,6 @@ export class SignIn {
   dial = '+27';
   phone = '';
   pin = '';
-
-  /** The clipboard read API is absent on older Safari, so the button is conditional. */
-  readonly canReadClipboard =
-    typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function';
 
   /** Shows the caller exactly what will be sent, so a wrong country is obvious. */
   preview() {
@@ -180,8 +177,10 @@ export class SignIn {
     this.busy.set(false);
     if (error) {
       this.error.set(error.message);
+      this.sound.nope();
       return;
     }
+    this.sound.issued();
     this.step.set('pin');
   }
 
@@ -196,8 +195,10 @@ export class SignIn {
     this.busy.set(false);
     if (error) {
       this.error.set(error.message);
+      this.sound.nope();
       return;
     }
+    this.sound.seconded();
     await this.router.navigate(['/home']);
   }
 
@@ -210,13 +211,27 @@ export class SignIn {
     this.pin = digits;
   }
 
+  /**
+   * Reading the clipboard needs a user gesture and, on Safari, a second native
+   * confirmation. Either can refuse, so a refusal explains the manual route
+   * rather than failing quietly.
+   */
   async pasteFromClipboard() {
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.readText) {
+      this.error.set("This browser won't hand over the clipboard. Long-press the box and choose Paste.");
+      return;
+    }
     try {
       const digits = (await navigator.clipboard.readText()).replace(/[^0-9]/g, '');
-      if (digits) this.pin = digits;
-      else this.error.set('No digits on the clipboard.');
+      if (!digits) {
+        this.error.set('Nothing with digits on the clipboard.');
+        return;
+      }
+      this.pin = digits.slice(0, 10);
+      this.error.set(null);
+      this.sound.tap();
     } catch {
-      this.error.set('Could not read the clipboard. Long-press the box and paste instead.');
+      this.error.set("Your browser blocked the clipboard. Long-press the box and choose Paste.");
     }
   }
 
