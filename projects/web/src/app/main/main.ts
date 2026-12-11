@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Dispute, Fine, FinesService, TabRow, rands } from '../core/fines.service';
 import { needsSecondFrom } from '../core/buckets';
-import { Meeting, TeamService } from '../core/team.service';
+import { Meeting, Membership, TeamService } from '../core/team.service';
 import { SoundService } from '../core/sound.service';
 import { SupabaseService } from '../core/supabase.service';
 
@@ -47,6 +47,18 @@ import { SupabaseService } from '../core/supabase.service';
         <header>
           <p class="today">{{ today() }}</p>
           <h1>Howzit, {{ firstName() }}</h1>
+          <!-- Only worth showing when there is actually a choice to make. -->
+          @if (teams_().length > 1) {
+            <div class="switch">
+              <label for="tm">Team</label>
+              <select id="tm" name="tm" [ngModel]="activeTeamId()" (ngModelChange)="switchTeam($event)"
+                      [disabled]="switching()">
+                @for (t of teams_(); track t.team_id) {
+                  <option [value]="t.team_id">{{ t.name }}{{ t.role === 'admin' ? ' · admin' : '' }}</option>
+                }
+              </select>
+            </div>
+          }
         </header>
 
         <!-- What you owe. The one number worth opening the app for. -->
@@ -129,6 +141,11 @@ import { SupabaseService } from '../core/supabase.service';
   `,
   styles: `
     .today { margin: 0; font-size: 14px; color: var(--mut); }
+    .switch { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+    .switch label { font: 600 11px var(--font-display); letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--mut); }
+    .switch select { min-height: 44px; padding: 0 10px; background: var(--bg); color: var(--ink);
+      border: 1.5px solid var(--line); font: 600 15px var(--font-body); max-width: 100%; }
     h1 { margin: 2px 0 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     h2 { margin: 0 0 8px; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
@@ -205,6 +222,8 @@ export class Main {
   readonly disputes = signal<Dispute[]>([]);
   readonly loading = signal(true);
   readonly starting = signal(false);
+  readonly teams_ = signal<Membership[]>([]);
+  readonly switching = signal(false);
   readonly error = signal<string | null>(null);
 
   readonly money = rands;
@@ -226,13 +245,15 @@ export class Main {
       if (!me) return;
 
       // Loading the team also applies its palette to <html>.
-      const [, meeting, feed, tab, disputes] = await Promise.all([
+      const [, meeting, feed, tab, disputes, memberships] = await Promise.all([
         this.teams.team(),
         this.teams.nextMeeting(),
         this.fines.feed(),
         this.fines.tab(),
         this.fines.disputes(),
+        this.teams.myTeams(),
       ]);
+      this.teams_.set(memberships);
       this.meeting.set(meeting);
       this.feed.set(feed);
       this.tab.set(tab);
@@ -241,6 +262,30 @@ export class Main {
       this.error.set(e instanceof Error ? e.message : 'Could not load your home screen.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  activeTeamId() {
+    return this.teams_().find((t) => t.is_active)?.team_id ?? null;
+  }
+
+  /**
+   * Switching changes what every policy returns, so everything on screen is
+   * reloaded rather than patched: a half-switched screen showing one team's
+   * fines beside another's tab would be worse than a moment's wait.
+   */
+  async switchTeam(teamId: string) {
+    if (!teamId || teamId === this.activeTeamId()) return;
+    this.switching.set(true);
+    this.error.set(null);
+    try {
+      await this.teams.setActiveTeam(teamId);
+      this.loading.set(true);
+      await this.load();
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not switch team.');
+    } finally {
+      this.switching.set(false);
     }
   }
 

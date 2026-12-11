@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MediaService } from '../core/media.service';
 import { SoundService } from '../core/sound.service';
 import { SupabaseService } from '../core/supabase.service';
-import { TeamService } from '../core/team.service';
+import { Membership, TeamService } from '../core/team.service';
 
 /** Mug shot, name, email and the member's own settings. PR-1 to PR-8. */
 @Component({
@@ -107,6 +107,35 @@ import { TeamService } from '../core/team.service';
         </section>
 
         <!-- GDPR Articles 15 and 17, POPIA sections 23 and 24. -->
+        <!-- A second team has to be reachable from somewhere once you have a
+             first one, or the switcher can never have anything to switch to. -->
+        <section>
+          <h2>Teams</h2>
+          @for (t of teams(); track t.team_id) {
+            <div class="toggle">
+              <div>
+                <p class="line">{{ t.name }}</p>
+                <p class="sub2">{{ t.role }}{{ t.is_active ? ' · you are here' : '' }}</p>
+              </div>
+              @if (!t.is_active) {
+                <button type="button" (click)="switchTo(t.team_id)" [disabled]="busy()">Switch</button>
+              }
+            </div>
+          }
+          @if (!starting()) {
+            <button class="save" type="button" (click)="starting.set(true)">Start another team</button>
+          } @else {
+            <input name="ntn" placeholder="Team name" [(ngModel)]="newTeamName" [disabled]="busy()" />
+            <div class="pair">
+              <button type="button" (click)="startAnother()" [disabled]="busy() || !newTeamName.trim()">
+                Start it
+              </button>
+              <button type="button" class="ghostbtn" (click)="starting.set(false)">Cancel</button>
+            </div>
+            <p class="hint">You will be its admin, with the six fines ready to go.</p>
+          }
+        </section>
+
         <section>
           <h2>Your data</h2>
           <div class="toggle">
@@ -200,6 +229,11 @@ import { TeamService } from '../core/team.service';
     .toggle.danger { border-color: var(--hot); align-items: flex-start; }
     .toggle.danger button { background: none; border: 1.5px solid var(--hot); color: var(--ink); }
     .hint a { color: var(--ink); }
+    .pair { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pair button { flex: 1 1 10ch; min-height: 48px; cursor: pointer; border: 0;
+      background: var(--acc); color: var(--on); font: 600 15px var(--font-display); }
+    .ghostbtn { background: none !important; border: 1.5px solid var(--line) !important;
+      color: var(--ink) !important; }
     .ok { margin: 0; padding: 12px 14px; border-left: 3px solid var(--acc); font-size: 15px; }
     .note { animation: shake 240ms ease-in-out; margin: 0; padding: 12px 14px;
       border-left: 3px solid var(--hot); font-size: 15px; }
@@ -207,7 +241,7 @@ import { TeamService } from '../core/team.service';
 })
 export class Profile {
   private readonly supabase = inject(SupabaseService);
-  private readonly teams = inject(TeamService);
+  private readonly teams_ = inject(TeamService);
   private readonly media = inject(MediaService);
   private readonly router = inject(Router);
   readonly sound = inject(SoundService);
@@ -222,6 +256,9 @@ export class Profile {
   readonly message = signal<string | null>(null);
   readonly paused = signal(false);
   readonly leaving = signal(false);
+  readonly teams = signal<Membership[]>([]);
+  readonly starting = signal(false);
+  newTeamName = '';
 
   private memberId: string | null = null;
   private teamId: string | null = null;
@@ -229,7 +266,7 @@ export class Profile {
   email = '';
 
   constructor() {
-    this.mode.set(this.teams.mode());
+    this.mode.set(this.teams_.mode());
     void this.load();
   }
 
@@ -252,6 +289,7 @@ export class Profile {
       this.email = data.email ?? '';
       this.paused.set(Boolean(data.paused));
       this.mugUrl.set(await this.media.url('mugshots', data.mug_shot_path));
+      this.teams.set(await this.teams_.myTeams());
     } catch (e) {
       this.error.set(this.msg(e));
     } finally {
@@ -316,6 +354,37 @@ export class Profile {
     }
   }
 
+  async switchTo(teamId: string) {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.teams_.setActiveTeam(teamId);
+      // Every screen's data belongs to the other team now, and several are
+      // already loaded. A reload is blunter than re-fetching each one, and
+      // leaves no chance of one team's fines sitting beside another's tab.
+      await this.router.navigate(['/home']);
+      location.reload();
+    } catch (e) {
+      this.error.set(this.msg(e));
+      this.busy.set(false);
+    }
+  }
+
+  async startAnother() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.teams_.createTeam(this.newTeamName, this.name || 'Me');
+      this.newTeamName = '';
+      this.starting.set(false);
+      await this.router.navigate(['/home']);
+      location.reload();
+    } catch (e) {
+      this.error.set(this.msg(e));
+      this.busy.set(false);
+    }
+  }
+
   async togglePaused() {
     this.busy.set(true);
     this.error.set(null);
@@ -371,7 +440,7 @@ export class Profile {
   toggleMode() {
     const next = this.mode() === 'dark' ? 'light' : 'dark';
     this.mode.set(next);
-    this.teams.applyMode(next);
+    this.teams_.applyMode(next);
   }
 
   async signOut() {

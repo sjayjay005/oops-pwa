@@ -25,6 +25,14 @@ export interface Team {
   rulebook: string | null;
 }
 
+export interface Membership {
+  team_id: string;
+  name: string;
+  role: 'member' | 'treasurer' | 'admin';
+  theme: Theme;
+  is_active: boolean;
+}
+
 export interface PotEntry {
   id: string;
   direction: 'in' | 'out';
@@ -262,6 +270,22 @@ export class TeamService {
 
   async cancelMeeting(id: string): Promise<void> {
     const { error } = await this.db.rpc('cancel_meeting', { p_meeting_id: id });
+    if (error) throw error;
+  }
+
+  /** Every team this number belongs to, and which one is being looked at. */
+  async myTeams(): Promise<Membership[]> {
+    const { data, error } = await this.db.rpc('my_teams');
+    if (error) throw error;
+    return (data ?? []) as unknown as Membership[];
+  }
+
+  /**
+   * Switching changes what every policy in the database returns, so the app
+   * reloads rather than trying to patch each screen's data in place.
+   */
+  async setActiveTeam(teamId: string): Promise<void> {
+    const { error } = await this.db.rpc('set_active_team', { p_team_id: teamId });
     if (error) throw error;
   }
 
