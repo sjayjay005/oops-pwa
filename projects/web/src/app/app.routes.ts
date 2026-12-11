@@ -33,5 +33,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./fines/tab').then((m) => m.TabScreen),
   },
+  {
+    path: 'disputes',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/disputes').then((m) => m.Disputes),
+  },
   { path: '**', redirectTo: '' },
 ];
