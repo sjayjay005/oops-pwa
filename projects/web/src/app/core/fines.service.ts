@@ -56,6 +56,22 @@ export function rands(cents: number): string {
   return cents % 100 === 0 ? `R${cents / 100}` : `R${(cents / 100).toFixed(2)}`;
 }
 
+export interface TabRow {
+  member_id: string;
+  display_name: string;
+  unpaid_count: number;
+  owed_cents: number;
+  paid_cents: number;
+}
+
+export interface Share {
+  fine_id: string;
+  member_id: string;
+  share_cents: number;
+  state: FineState;
+  fine: { id: string; reason: string; created_at: string; fine_type: { name: string } | null };
+}
+
 @Injectable({ providedIn: 'root' })
 export class FinesService {
   private readonly supabase = inject(SupabaseService);
@@ -125,6 +141,38 @@ export class FinesService {
     });
     if (error) throw error;
     return data as unknown as string;
+  }
+
+  /** member_tab is a security_invoker view, so RLS already limits it to the team. */
+  async tab(): Promise<TabRow[]> {
+    const { data, error } = await this.db
+      .from('member_tab')
+      .select('member_id, display_name, unpaid_count, owed_cents, paid_cents')
+      .order('owed_cents', { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as TabRow[];
+  }
+
+  /** Everything one person still owes. !inner so the fine-state filter applies. */
+  async unpaidShares(memberId: string): Promise<Share[]> {
+    const { data, error } = await this.db
+      .from('fine_offender')
+      .select('fine_id, member_id, share_cents, state, fine!inner(id, reason, created_at, fine_type(name))')
+      .eq('member_id', memberId)
+      .neq('state', 'paid')
+      .in('fine.state', ['valid', 'upheld', 'payment_pending'])
+      .order('created_at', { referencedTable: 'fine', ascending: false });
+    if (error) throw error;
+    return (data ?? []) as unknown as Share[];
+  }
+
+  async setSharePaid(fineId: string, memberId: string, paid: boolean): Promise<void> {
+    const { error } = await this.db.rpc('set_share_paid', {
+      p_fine_id: fineId,
+      p_member_id: memberId,
+      p_paid: paid,
+    });
+    if (error) throw error;
   }
 
   async second(fineId: string): Promise<void> {
