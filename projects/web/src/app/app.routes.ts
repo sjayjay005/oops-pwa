@@ -11,7 +11,12 @@ export const routes: Routes = [
   {
     path: 'home',
     canActivate: [authGuard],
-    loadComponent: () => import('./home/home').then((m) => m.Home),
+    loadComponent: () => import('./main/main').then((m) => m.Main),
+  },
+  {
+    path: 'feed',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/feed').then((m) => m.Feed),
   },
   {
     path: 'issue',

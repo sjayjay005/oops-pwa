@@ -9,7 +9,7 @@ import { FormsModule } from '@angular/forms';
 
 /** The feed: every fine on the team, newest first. */
 @Component({
-  selector: 'app-home',
+  selector: 'app-feed',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, FormsModule],
   template: `
@@ -169,7 +169,7 @@ import { FormsModule } from '@angular/forms';
       font: 700 14px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
   `,
 })
-export class Home {
+export class Feed {
   private readonly supabase = inject(SupabaseService);
   private readonly fines_ = inject(FinesService);
   private readonly router = inject(Router);

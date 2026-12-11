@@ -13,6 +13,14 @@ export interface Team {
   monthly_cap_cents: number;
 }
 
+export interface Meeting {
+  id: string;
+  starts_at: string;
+  place: string | null;
+  repeat_rule: string | null;
+  done_at: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TeamService {
   private readonly supabase = inject(SupabaseService);
@@ -35,6 +43,39 @@ export class TeamService {
   /** The six animal palettes live in styles.css, keyed off data-theme. */
   applyTheme(theme: Theme) {
     document.documentElement.dataset['theme'] = theme;
+  }
+
+  /** The next meeting still to happen. RLS keeps it to the caller's team. */
+  async nextMeeting(): Promise<Meeting | null> {
+    const { data, error } = await this.db
+      .from('meeting')
+      .select('id, starts_at, place, repeat_rule, done_at')
+      .is('done_at', null)
+      .order('starts_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as Meeting) ?? null;
+  }
+
+  async scheduleMeeting(startsAt: string, place?: string, repeatRule?: string): Promise<string> {
+    const { data, error } = await this.db.rpc('schedule_meeting', {
+      p_starts_at: startsAt,
+      p_place: place ?? null,
+      p_repeat_rule: repeatRule ?? null,
+    });
+    if (error) throw error;
+    return data as unknown as string;
+  }
+
+  async completeMeeting(id: string): Promise<void> {
+    const { error } = await this.db.rpc('complete_meeting', { p_meeting_id: id });
+    if (error) throw error;
+  }
+
+  async cancelMeeting(id: string): Promise<void> {
+    const { error } = await this.db.rpc('cancel_meeting', { p_meeting_id: id });
+    if (error) throw error;
   }
 
   async createTeam(teamName: string, displayName: string): Promise<string> {
