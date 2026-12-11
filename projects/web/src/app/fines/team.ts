@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Member } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
-import { THEMES, Team, TeamService, Theme } from '../core/team.service';
+import { Meeting, THEMES, Team, TeamService, Theme } from '../core/team.service';
 import { SupabaseService } from '../core/supabase.service';
 import { PhoneField } from '../core/phone-field';
 import { DEFAULT_COUNTRY, isValidPhone, toE164 } from '../core/phone';
@@ -79,6 +79,36 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
         </section>
 
         <section>
+          <h2>Fines meeting</h2>
+          @if (meeting(); as m) {
+            <div class="meeting">
+              <div>
+                <p class="mline">{{ whenText(m) }}</p>
+                <p class="hint">{{ m.place || 'No place set' }}{{ m.repeat_rule ? ' · ' + m.repeat_rule : '' }}</p>
+              </div>
+              <div class="controls">
+                <button type="button" (click)="markDone(m)" [disabled]="busy()">Done</button>
+                <button type="button" (click)="callOff(m)" [disabled]="busy()">Call off</button>
+              </div>
+            </div>
+          } @else {
+            <p class="hint">Nothing scheduled.</p>
+          }
+
+          <label for="mwhen">{{ meeting() ? 'Schedule another' : 'When' }}</label>
+          <input id="mwhen" name="mwhen" type="datetime-local" [(ngModel)]="when" [disabled]="busy()" />
+          <label for="mplace">Where</label>
+          <input id="mplace" name="mplace" placeholder="The boardroom" [(ngModel)]="place" [disabled]="busy()" />
+          <label for="mrep">Repeat</label>
+          <input id="mrep" name="mrep" placeholder="Last Friday of the month" [(ngModel)]="repeat"
+                 [disabled]="busy()" />
+          <p class="hint">Written in your own words for now; nothing reads it back yet.</p>
+          <button class="save" type="button" (click)="schedule()" [disabled]="busy() || !when">
+            Schedule it
+          </button>
+        </section>
+
+        <section>
           <h2>Settings</h2>
           <label for="tname">Team name</label>
           <input id="tname" name="tname" [(ngModel)]="teamName" [disabled]="busy()" />
@@ -88,11 +118,9 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
                  [(ngModel)]="windowHours" [disabled]="busy()" />
           <p class="hint">Unseconded fines are buried once this runs out.</p>
 
-          <label for="theme">Theme</label>
-          <select id="theme" name="theme" [ngModel]="themeChoice()"
-                  (ngModelChange)="previewTheme($event)" [disabled]="busy()">
-            @for (t of themes; track t) { <option [value]="t">{{ t }}</option> }
-          </select>
+          <a class="link-row" routerLink="/themes">
+            <span>Team theme, season and sounds</span><span aria-hidden="true">&rarr;</span>
+          </a>
 
           <button class="save" type="button" (click)="save()" [disabled]="busy()">
             {{ busy() ? 'Saving...' : 'Save settings' }}
@@ -140,6 +168,13 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
       background: var(--acc); color: var(--on);
       font: 700 15px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
     .hint { margin: 0; font-size: 14px; color: var(--mut); }
+    .link-row { display: flex; align-items: center; justify-content: space-between;
+      min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line);
+      text-decoration: none; color: inherit; font-size: 15px; font-weight: 600; }
+    .link-row:hover { border-color: var(--ink); }
+    .meeting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px 12px; padding: 12px 14px; border: 1.5px solid var(--line); margin-bottom: 6px; }
+    .mline { margin: 0; font-size: 16px; font-weight: 600; }
     .quiet { margin: 0; color: var(--mut); font-size: 15px; }
     .ok { margin: 0; padding: 12px 14px; border-left: 3px solid var(--acc); font-size: 15px; }
     .note { animation: shake 240ms ease-in-out; margin: 0; padding: 12px 14px;
@@ -161,6 +196,10 @@ export class TeamScreen {
   readonly error = signal<string | null>(null);
   readonly message = signal<string | null>(null);
 
+  readonly meeting = signal<Meeting | null>(null);
+  when = '';
+  place = '';
+  repeat = '';
   newName = '';
   readonly newDial = signal(DEFAULT_COUNTRY.code);
   readonly newPhone = signal('');
@@ -173,11 +212,13 @@ export class TeamScreen {
 
   private async load() {
     try {
-      const [team, members, me] = await Promise.all([
+      const [team, members, me, meeting] = await Promise.all([
         this.teams.team(),
         this.teams.allMembers(),
         this.supabase.currentMember(),
+        this.teams.nextMeeting(),
       ]);
+      this.meeting.set(meeting);
       this.team.set(team);
       this.members.set(members);
       this.isAdmin.set(me?.role === 'admin');
@@ -191,6 +232,46 @@ export class TeamScreen {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  whenText(m: Meeting) {
+    return new Date(m.starts_at).toLocaleString('en-ZA', {
+      weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+    });
+  }
+
+  async schedule() {
+    await this.run(async () => {
+      // datetime-local has no zone; the Date constructor reads it as local time,
+      // which is what someone typing 15:30 means.
+      await this.teams.scheduleMeeting(
+        new Date(this.when).toISOString(),
+        this.place,
+        this.repeat,
+      );
+      this.when = '';
+      this.place = '';
+      this.repeat = '';
+      this.meeting.set(await this.teams.nextMeeting());
+      this.message.set('Meeting scheduled.');
+      this.sound.issued();
+    });
+  }
+
+  async markDone(m: Meeting) {
+    await this.run(async () => {
+      await this.teams.completeMeeting(m.id);
+      this.meeting.set(await this.teams.nextMeeting());
+      this.message.set('Meeting closed.');
+    });
+  }
+
+  async callOff(m: Meeting) {
+    await this.run(async () => {
+      await this.teams.cancelMeeting(m.id);
+      this.meeting.set(await this.teams.nextMeeting());
+      this.message.set('Meeting called off.');
+    });
   }
 
   /** Applied immediately so the choice can be seen before it is saved. */

@@ -5,6 +5,9 @@
 @if (showNav()) {
   <nav class="tabbar" aria-label="Main">
     <a routerLink="/home" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
+      <span class="ico" aria-hidden="true">⌂</span>Home
+    </a>
+    <a routerLink="/feed" routerLinkActive="on">
       <span class="ico" aria-hidden="true">≡</span>Feed
     </a>
     <a routerLink="/tab" routerLinkActive="on">

@@ -11,7 +11,12 @@ export const routes: Routes = [
   {
     path: 'home',
     canActivate: [authGuard],
-    loadComponent: () => import('./home/home').then((m) => m.Home),
+    loadComponent: () => import('./main/main').then((m) => m.Main),
+  },
+  {
+    path: 'feed',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/feed').then((m) => m.Feed),
   },
   {
     path: 'issue',
@@ -37,6 +42,11 @@ export const routes: Routes = [
     path: 'disputes',
     canActivate: [authGuard],
     loadComponent: () => import('./fines/disputes').then((m) => m.Disputes),
+  },
+  {
+    path: 'themes',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/themes').then((m) => m.Themes),
   },
   { path: '**', redirectTo: '' },
 ];
