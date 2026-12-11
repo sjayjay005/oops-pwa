@@ -1,0 +1,39 @@
+/* The bar is fixed, so the screen above it needs room or the last control sits
+   under it. 60px of bar, plus whatever the phone reserves at the bottom. */
+.shell.with-nav { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 4px 10px;
+  text-decoration: none;
+  color: var(--mut);
+  font: 600 10px/1 var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-top: 2px solid transparent;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.tabbar a .ico { font: 700 17px/1 var(--font-display); }
+.tabbar a:hover { color: var(--ink); }
+/* The active tab is marked by colour and a rule, not by colour alone. */
+.tabbar a.on { color: var(--ink); border-top-color: var(--acc); }
+.tabbar a.primary { color: var(--acc); }
+.tabbar a.primary.on { color: var(--acc); border-top-color: var(--acc); }

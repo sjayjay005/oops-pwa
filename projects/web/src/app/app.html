@@ -1,1 +1,20 @@
-<router-outlet />
+<div class="shell" [class.with-nav]="showNav()">
+  <router-outlet />
+</div>
+
+@if (showNav()) {
+  <nav class="tabbar" aria-label="Main">
+    <a routerLink="/home" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">
+      <span class="ico" aria-hidden="true">≡</span>Feed
+    </a>
+    <a routerLink="/tab" routerLinkActive="on">
+      <span class="ico" aria-hidden="true">R</span>Tab
+    </a>
+    <a routerLink="/team" routerLinkActive="on">
+      <span class="ico" aria-hidden="true">••</span>Team
+    </a>
+    <a class="primary" routerLink="/issue" routerLinkActive="on">
+      <span class="ico" aria-hidden="true">+</span>Fine
+    </a>
+  </nav>
+}
