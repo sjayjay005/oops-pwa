@@ -10,7 +10,7 @@ import { SoundService } from '../core/sound.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   template: `
-    <main>
+    <main class="screen">
       @if (loading()) {
         <p class="quiet">Loading...</p>
       } @else if (!member()) {
@@ -75,15 +75,14 @@ import { SoundService } from '../core/sound.service';
     </main>
   `,
   styles: `
-    main { min-height: 100dvh; padding: 32px; max-width: 560px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 24px; animation: rise 260ms ease-out; }
-    header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+    header { display: flex; flex-wrap: wrap; align-items: flex-end;
+      justify-content: space-between; gap: 12px; }
     .eyebrow { margin: 0; font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
-    h1 { margin: 2px 0 0; font: 700 44px/1.05 var(--font-display); letter-spacing: -0.5px; }
+    h1 { margin: 2px 0 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     .quiet { color: var(--mut); }
     .sub { margin: 0; font-size: 17px; font-weight: 500; color: var(--mut); }
-    .actions { display: flex; align-items: center; gap: 10px; }
+    .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .mute { padding: 10px 12px; cursor: pointer; background: transparent;
       border: 2px solid var(--line); color: var(--mut);
       font: 600 11px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -99,8 +98,8 @@ import { SoundService } from '../core/sound.service';
     .feed a { display: block; transition: border-color 120ms ease; padding: 16px; text-decoration: none; color: inherit;
       border: 1px solid var(--line); }
     .feed a:hover { border-color: var(--ink); }
-    .top { display: flex; align-items: baseline; gap: 10px; }
-    .type { font: 700 22px/1 var(--font-display); }
+    .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+    .type { font: 700 var(--h-card)/1 var(--font-display); }
     .amount { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
       color: var(--mut); margin-right: auto; }
     .pill { flex: none; padding: 4px 8px; border: 1px solid currentColor;

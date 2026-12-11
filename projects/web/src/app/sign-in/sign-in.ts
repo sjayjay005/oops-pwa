@@ -26,7 +26,7 @@ const DIAL_CODES = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule],
   template: `
-    <main>
+    <main class="screen signin">
       <h1 aria-label="Oops">
         <span class="eye" aria-hidden="true"><span class="hole"><span class="pupil"></span></span></span>
         <span aria-hidden="true">ops</span>
@@ -108,26 +108,27 @@ const DIAL_CODES = [
     </main>
   `,
   styles: `
-    main { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center;
-      padding: 0 32px; max-width: 480px; margin: 0 auto; animation: rise 260ms ease-out; }
-    h1 { margin: 0 0 4px; display: flex; align-items: flex-end; gap: 4px;
-      font: 700 72px/1 var(--font-display); letter-spacing: -1px; }
-    .eye { width: 54px; height: 54px; margin-bottom: 5px; flex: none; border-radius: 50%;
+    .signin { justify-content: center; max-width: 480px; }
+    h1 { margin: 0; display: flex; align-items: flex-end; gap: 0.06em;
+      font: 700 var(--h-hero)/1 var(--font-display); letter-spacing: -0.02em; }
+    /* The mark is sized in em so it tracks the wordmark at every width. */
+    .eye { width: 0.75em; height: 0.75em; margin-bottom: 0.07em; flex: none; border-radius: 50%;
       animation: blink 6s ease-in-out infinite;
       display: grid; place-items: center;
-      background: repeating-linear-gradient(118deg, var(--ink) 0 4px, transparent 4px 8px); }
-    .hole { position: relative; width: 25px; height: 25px; border-radius: 50%; background: var(--bg); }
-    .pupil { position: absolute; right: 2px; bottom: 3px; width: 10px; height: 10px;
+      background: repeating-linear-gradient(118deg, var(--ink) 0 0.055em, transparent 0.055em 0.11em); }
+    .hole { position: relative; width: 0.35em; height: 0.35em; border-radius: 50%; background: var(--bg); }
+    .pupil { position: absolute; right: 0.03em; bottom: 0.04em; width: 0.14em; height: 0.14em;
       border-radius: 50%; background: var(--ink); }
-    .lede { margin: 0 0 32px; font-size: 18px; font-weight: 500; color: var(--mut); }
+    .lede { margin: 0; font-size: clamp(15px, 4.2vw, 18px); font-weight: 500; color: var(--mut); }
     form { display: flex; flex-direction: column; gap: 8px; }
     label { font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
-    .row { display: flex; gap: 8px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
     .row input { flex: 1; min-width: 0; }
     select, input { padding: 14px 16px; background: var(--bg); color: var(--ink);
-      border: 2px solid var(--line); font-size: 18px; }
-    select { flex: none; max-width: 8.5em; }
+      border: 2px solid var(--line); font-size: clamp(16px, 4.4vw, 18px); }
+    select { flex: 0 1 auto; max-width: 100%; }
+    .row input { flex: 1 1 11ch; }
     select:focus-visible, input:focus-visible { border-color: var(--acc); }
     .hint { margin: 0; font-size: 14px; color: var(--mut); min-height: 1.3em; }
     .hint b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }

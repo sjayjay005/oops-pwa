@@ -11,7 +11,7 @@ import { SoundService } from '../core/sound.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, RouterLink],
   template: `
-    <main>
+    <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
       <h1>Fine someone</h1>
 
@@ -102,11 +102,10 @@ import { SoundService } from '../core/sound.service';
     </main>
   `,
   styles: `
-    main { min-height: 100dvh; padding: 32px; max-width: 560px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 20px; animation: rise 260ms ease-out; }
+
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     .back:hover { color: var(--ink); }
-    h1 { margin: 0; font: 700 44px/1.05 var(--font-display); letter-spacing: -0.5px; }
+    h1 { margin: 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     .quiet { margin: 0; color: var(--mut); font-size: 15px; }
     form { display: flex; flex-direction: column; gap: 8px; }
     fieldset { margin: 0 0 12px; padding: 0; border: 0; }
@@ -114,14 +113,14 @@ import { SoundService } from '../core/sound.service';
       text-transform: uppercase; color: var(--mut); }
     legend { margin-bottom: 8px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { padding: 10px 14px; cursor: pointer; background: transparent;
+    .chip { padding: 10px 14px; cursor: pointer; background: transparent; max-width: 100%;
       transition: border-color 120ms ease, background 120ms ease;
       border: 2px solid var(--line); color: var(--ink); font-size: 15px; text-align: left; }
     .chip:hover { border-color: var(--ink); }
     .chip.on { background: var(--acc); color: var(--on); border-color: var(--acc);
       animation: pop 180ms ease-out; }
-    select, input, textarea { padding: 14px 16px; background: transparent;
-      border: 2px solid var(--line); font-size: 17px; }
+    select, input, textarea { padding: 14px 16px; background: var(--bg); color: var(--ink);
+      border: 2px solid var(--line); font-size: clamp(16px, 4.4vw, 17px); max-width: 100%; }
     textarea { resize: vertical; }
     select:focus-visible, input:focus-visible, textarea:focus-visible { border-color: var(--acc); }
     .hint { margin: 0; font-size: 14px; color: var(--mut); }
