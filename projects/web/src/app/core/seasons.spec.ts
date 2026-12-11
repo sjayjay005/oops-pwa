@@ -16,6 +16,7 @@ function team(over: Partial<Team> = {}): Team {
   return {
     id: 't', name: 'Team', theme: 'zebra', second_window_hours: 48, monthly_cap_cents: 10000,
     season_key: null, season_auto: true, sound_on: true,
+    giphy_enabled: false, giphy_rating: 'pg',
     ...over,
   } as Team;
 }

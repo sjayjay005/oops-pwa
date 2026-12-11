@@ -104,6 +104,21 @@ const DISPUTE_SELECT = `
   dispute_vote ( member_id, uphold )
 `;
 
+export interface Comment {
+  id: string;
+  body: string | null;
+  gif_url: string | null;
+  created_at: string;
+  member: { id: string; display_name: string } | null;
+}
+
+export interface Gif {
+  id: string;
+  title: string;
+  preview: string;
+  url: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FinesService {
   private readonly supabase = inject(SupabaseService);
@@ -232,6 +247,43 @@ export class FinesService {
       p_uphold: uphold,
     });
     if (error) throw error;
+  }
+
+  async comments(fineId: string): Promise<Comment[]> {
+    const { data, error } = await this.db
+      .from('fine_comment')
+      .select('id, body, gif_url, created_at, member ( id, display_name )')
+      .eq('fine_id', fineId)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as unknown as Comment[];
+  }
+
+  async addComment(fineId: string, body: string | null, gifUrl: string | null): Promise<string> {
+    const { data, error } = await this.db.rpc('add_comment', {
+      p_fine_id: fineId,
+      p_body: body,
+      p_gif_url: gifUrl,
+    });
+    if (error) throw error;
+    return data as unknown as string;
+  }
+
+  async deleteComment(id: string): Promise<void> {
+    const { error } = await this.db.rpc('delete_comment', { p_comment_id: id });
+    if (error) throw error;
+  }
+
+  /**
+   * Giphy through the app's own function, never from the browser: the key stays
+   * on the server (CG-7), and the caller's token decides whose quota is spent.
+   */
+  async searchGifs(q: string): Promise<Gif[]> {
+    const { data, error } = await this.supabase.client.functions.invoke('giphy', {
+      body: { q, limit: 24 },
+    });
+    if (error) throw error;
+    return ((data as { gifs?: Gif[] })?.gifs ?? []) as Gif[];
   }
 
   async second(fineId: string): Promise<void> {

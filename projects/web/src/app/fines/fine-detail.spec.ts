@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { FineDetail } from './fine-detail';
 import { FinesService } from '../core/fines.service';
 import { SupabaseService } from '../core/supabase.service';
+import { TeamService } from '../core/team.service';
 
 describe('FineDetail', () => {
   let requested: string[];
@@ -21,9 +22,14 @@ describe('FineDetail', () => {
               return null;
             },
             second: async () => undefined,
+            comments: async () => [],
+            addComment: async () => 'c1',
+            deleteComment: async () => undefined,
+            searchGifs: async () => [],
           },
         },
         { provide: SupabaseService, useValue: { currentMember: async () => null } },
+        { provide: TeamService, useValue: { team: async () => null } },
       ],
     }).compileComponents();
   });

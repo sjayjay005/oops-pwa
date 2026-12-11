@@ -14,6 +14,9 @@ export interface Team {
   season_key: string | null;
   season_auto: boolean;
   sound_on: boolean;
+  /** Whether a Giphy key exists, without revealing it (CG-5). */
+  giphy_enabled: boolean;
+  giphy_rating: 'g' | 'pg' | 'pg-13' | 'r';
 }
 
 export interface Season {
@@ -74,10 +77,12 @@ export class TeamService {
   async team(): Promise<Team | null> {
     const { data, error } = await this.db
       .from('team')
-      .select('id, name, theme, second_window_hours, monthly_cap_cents, season_key, season_auto, sound_on')
+      .select(
+        'id, name, theme, second_window_hours, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating',
+      )
       .maybeSingle();
     if (error) throw error;
-    const team = (data as Team) ?? null;
+    const team = (data as unknown as Team) ?? null;
     if (team) {
       this.applyTheme(team.theme);
       this.applyMode(this.mode());
@@ -133,6 +138,15 @@ export class TeamService {
     const { data, error } = await this.db.from('season').select('*').order('sort');
     if (error) throw error;
     return (data ?? []) as Season[];
+  }
+
+  /** The key itself is never returned anywhere; only whether one is set. */
+  async setGiphyKey(key: string, rating?: string): Promise<void> {
+    const { error } = await this.db.rpc('set_giphy_key', {
+      p_key: key,
+      p_rating: rating ?? null,
+    });
+    if (error) throw error;
   }
 
   async setLook(patch: {
