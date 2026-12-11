@@ -75,10 +75,11 @@
     },
 
     "seed": {
-      // Off on purpose: seed.sql takes the team name, admin name and admin
-      // phone as psql variables so no personal data is committed, and a
-      // `db reset` cannot supply them. Run it explicitly instead -- see the
-      // header of supabase/seed.sql.
+      // Off on purpose: seed.sql ships with REPLACE_ME placeholders for the
+      // team name, admin name and admin phone, so no personal data is
+      // committed. It raises rather than seeding nonsense if run unedited.
+      // Run it from the SQL Editor instead -- see the header of
+      // supabase/seed.sql.
       "enabled": false,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"

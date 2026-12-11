@@ -42,17 +42,23 @@ The app builds and the deploy pipeline is in place. The backend is not connected
 | --- | --- |
 | Angular workspace builds and tests | done |
 | GitHub Pages workflow | in the repo, needs Pages switched on |
-| Supabase project | not created |
-| Database migrations run | never run against a database |
-| Phone sign-in and SMS hook | not started |
-| App wired to Supabase | not started |
+| Supabase project | created, linked |
+| Database migrations run | 0001-0005 applied |
+| Phone sign-in and SMS hook | provider not enabled, hook not built |
+| App wired to Supabase | sign-in and Home done |
+| Seed data | written, not yet run |
 
 ### Manual steps
 
 1. **Turn on Pages.** Settings > Pages > Source: *GitHub Actions*. Without this the
    deploy job fails even when the build passes.
-2. **Create a Supabase project** on the free tier, region nearest South Africa, then
-   run `supabase link --project-ref <ref>` and `supabase db push`.
+2. **Enable phone sign-in.** Authentication > Sign In / Providers > Phone.
+   Sending a PIN also needs the Send SMS hook, which is not built yet.
+3. **Seed the database.** Paste `supabase/seed.sql` into the SQL Editor, replace
+   the three `REPLACE_ME` values there (not in the file), and run it.
+
+Migrations go up with `npx supabase db push --remote`. Without `--remote` the
+CLI targets a local Docker stack instead, and silently does nothing useful.
 
 Verified on this machine: `npm ci`, `npm test -- --watch=false` (1 test), `npx ng build web`.
 
