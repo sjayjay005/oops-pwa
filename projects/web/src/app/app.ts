@@ -15,6 +15,8 @@ export class App {
   private readonly supabase = inject(SupabaseService);
 
   readonly showNav = signal(false);
+  /** Team is an admin's screen, so only an admin is offered the way in. */
+  readonly isAdmin = signal(false);
 
   constructor() {
     void this.check(this.router.url);
@@ -31,12 +33,16 @@ export class App {
   private async check(url: string) {
     if (url === '/' || url.startsWith('/?')) {
       this.showNav.set(false);
+      this.isAdmin.set(false);
       return;
     }
     try {
-      this.showNav.set((await this.supabase.currentMember()) !== null);
+      const me = await this.supabase.currentMember();
+      this.showNav.set(me !== null);
+      this.isAdmin.set(me?.role === 'admin');
     } catch {
       this.showNav.set(false);
+      this.isAdmin.set(false);
     }
   }
 }
