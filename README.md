@@ -43,10 +43,10 @@ The app builds and the deploy pipeline is in place. The backend is not connected
 | Angular workspace builds and tests | done |
 | GitHub Pages workflow | in the repo, needs Pages switched on |
 | Supabase project | created, linked |
-| Database migrations run | 0001-0005 applied |
-| Phone sign-in and SMS hook | provider not enabled, hook not built |
-| App wired to Supabase | sign-in and Home done |
-| Seed data | written, not yet run |
+| Database migrations run | 0001-0023 applied |
+| Phone sign-in and SMS hook | working, through Africa's Talking |
+| App wired to Supabase | done |
+| Seed data | superseded: a team is started from the app |
 
 ### Manual steps
 
@@ -64,7 +64,13 @@ Verified on this machine: `npm ci`, `npm test -- --watch=false` (1 test), `npx n
 
 ## Status
 
-Skeleton only: design tokens, the six animal themes, the wordmark screen, the phase 1 schema and the deploy pipeline. Sign-in and the issue, second and feed screens come next.
+The app is live and most of it is built: phone sign-in, teams, issuing and
+seconding, the tab, disputes, the meeting, themes and seasons, comments with
+GIFs, mug shots, photo and video proof, stats, EFT payment and the pot ledger.
+
+Nothing has yet been used by a signed-in person. See [docs/PLAN.md](docs/PLAN.md)
+for what is built, what is missing, what order it goes in, and the open
+questions that need answering by a person rather than by code.
 
 ## Secrets
 
