@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Comment, Fine, FinesService, Gif, rands } from '../core/fines.service';
 import { TeamService } from '../core/team.service';
 import { MediaService } from '../core/media.service';
+import { ShareService } from '../core/share.service';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
 
@@ -50,6 +51,10 @@ import { SoundService } from '../core/sound.service';
               }
             </figcaption>
           </figure>
+        }
+
+        @if (fine()!.state === 'valid' || fine()!.state === 'paid') {
+          <button class="ghost" type="button" (click)="shareFine()">{{ shareLabel() }}</button>
         }
 
         <dl class="facts">
@@ -264,6 +269,7 @@ export class FineDetail implements OnInit {
   private readonly sound = inject(SoundService);
   private readonly teams = inject(TeamService);
   private readonly media = inject(MediaService);
+  private readonly sharer = inject(ShareService);
 
   /** Bound from the route by withComponentInputBinding. */
   readonly id = input.required<string>();
@@ -282,6 +288,7 @@ export class FineDetail implements OnInit {
   readonly gifs = signal<Gif[]>([]);
   readonly pickedGif = signal<Gif | null>(null);
   readonly proofUrl = signal<string | null>(null);
+  readonly shareLabel = signal('Share this one');
   private readonly isAdmin = signal(false);
   draft = '';
   gifQuery = '';
@@ -453,6 +460,21 @@ export class FineDetail implements OnInit {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /**
+   * RM-5: never proof, never what anybody owes, never a dispute in progress.
+   * Only a valid fine, its reason and its amount.
+   */
+  async shareFine() {
+    const f = this.fine();
+    if (!f) return;
+    const who = f.fine_offender.map((o) => o.member?.display_name ?? 'someone').join(' and ');
+    const how = await this.sharer.share(
+      `${who} copped ${this.money(f.amount_cents)} on Oops — "${f.reason}" — and it was seconded.`,
+    );
+    this.shareLabel.set(how === 'copied' ? 'Link copied' : how === 'failed' ? 'Could not share' : 'Share this one');
+    if (how === 'copied') setTimeout(() => this.shareLabel.set('Share this one'), 2500);
   }
 
   label(state: string): string {
