@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MediaService } from '../core/media.service';
 import { SoundService } from '../core/sound.service';
 import { SupabaseService } from '../core/supabase.service';
+import { PushService } from '../core/push.service';
 import { Membership, TeamService } from '../core/team.service';
 
 /** Mug shot, name, email and the member's own settings. PR-1 to PR-8. */
@@ -76,6 +77,19 @@ import { Membership, TeamService } from '../core/team.service';
               <p class="sub2">Yours alone; it does not change anyone else's.</p>
             </div>
             <button type="button" (click)="toggleMode()">{{ mode() === 'dark' ? 'On' : 'Off' }}</button>
+          </div>
+          <div class="toggle">
+            <div>
+              <p class="line">Notifications</p>
+              <p class="sub2">
+                {{ pushNote() }}
+              </p>
+            </div>
+            @if (push.supported) {
+              <button type="button" (click)="togglePush()" [disabled]="push.busy()">
+                {{ push.enabled() ? 'On' : 'Off' }}
+              </button>
+            }
           </div>
           <div class="toggle">
             <div>
@@ -245,6 +259,7 @@ export class Profile {
   private readonly media = inject(MediaService);
   private readonly router = inject(Router);
   readonly sound = inject(SoundService);
+  readonly push = inject(PushService);
 
   readonly mugUrl = signal<string | null>(null);
   readonly phone = signal<string | null>(null);
@@ -267,6 +282,7 @@ export class Profile {
 
   constructor() {
     this.mode.set(this.teams_.mode());
+    void this.push.refresh();
     void this.load();
   }
 
@@ -435,6 +451,29 @@ export class Profile {
       this.error.set(this.msg(e));
       this.busy.set(false);
     }
+  }
+
+  pushNote(): string {
+    if (!this.push.supported) return 'This browser cannot do notifications.';
+    if (this.push.denied) return 'Blocked in your browser settings. Allow it there first.';
+    return this.push.enabled()
+      ? 'You are told when you are fined, and when a fine against you sticks.'
+      : 'Only about fines you are involved in. Never the whole team.';
+  }
+
+  async togglePush() {
+    this.error.set(null);
+    this.message.set(null);
+    if (this.push.enabled()) {
+      await this.push.disable();
+      this.message.set('Notifications off.');
+      return;
+    }
+    const how = await this.push.enable();
+    if (how === 'on') this.message.set('Notifications on.');
+    else if (how === 'denied') this.error.set('Your browser is blocking notifications. Allow them in site settings.');
+    else if (how === 'unsupported') this.error.set('This browser cannot do notifications.');
+    else this.error.set('Could not turn them on.');
   }
 
   toggleMode() {

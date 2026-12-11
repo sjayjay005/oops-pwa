@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { SupabaseService } from './core/supabase.service';
+import { PushService } from './core/push.service';
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
@@ -13,6 +14,7 @@ import { SupabaseService } from './core/supabase.service';
 export class App {
   private readonly router = inject(Router);
   private readonly supabase = inject(SupabaseService);
+  private readonly push = inject(PushService);
 
   readonly showNav = signal(false);
   /** Team is an admin's screen, so only an admin is offered the way in. */
@@ -20,6 +22,8 @@ export class App {
 
   constructor() {
     void this.check(this.router.url);
+    // A notification names a fine; tapping it should land there, not on Home.
+    this.push.listenForTaps((url) => void this.router.navigateByUrl(url));
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe((e) => void this.check(e.urlAfterRedirects));
