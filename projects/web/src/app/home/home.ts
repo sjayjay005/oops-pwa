@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { SupabaseService } from '../core/supabase.service';
 import { Fine, FinesService, rands } from '../core/fines.service';
+import { SoundService } from '../core/sound.service';
 
 /** The feed: every fine on the team, newest first. */
 @Component({
@@ -43,7 +44,7 @@ import { Fine, FinesService, rands } from '../core/fines.service';
         } @else {
           <ul class="feed">
             @for (f of fines(); track f.id) {
-              <li>
+              <li [style.animation-delay.ms]="$index * 40">
                 <a [routerLink]="['/fine', f.id]">
                   <div class="top">
                     <span class="type">{{ f.fine_type?.name }}</span>
@@ -75,13 +76,18 @@ import { Fine, FinesService, rands } from '../core/fines.service';
   `,
   styles: `
     main { min-height: 100dvh; padding: 32px; max-width: 560px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 24px; }
+      display: flex; flex-direction: column; gap: 24px; animation: rise 260ms ease-out; }
     header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
     .eyebrow { margin: 0; font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--mut); }
     h1 { margin: 2px 0 0; font: 700 44px/1.05 var(--font-display); letter-spacing: -0.5px; }
     .quiet { color: var(--mut); }
     .sub { margin: 0; font-size: 17px; font-weight: 500; color: var(--mut); }
+    .actions { display: flex; align-items: center; gap: 10px; }
+    .mute { padding: 10px 12px; cursor: pointer; background: transparent;
+      border: 2px solid var(--line); color: var(--mut);
+      font: 600 11px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+    .mute:hover { border-color: var(--ink); color: var(--ink); }
     .cta { flex: none; padding: 14px 18px; background: var(--acc); color: var(--on);
       text-decoration: none; font: 700 14px/1 var(--font-display);
       letter-spacing: 0.08em; text-transform: uppercase; }
@@ -89,7 +95,8 @@ import { Fine, FinesService, rands } from '../core/fines.service';
       font-size: 16px; }
 
     .feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-    .feed a { display: block; padding: 16px; text-decoration: none; color: inherit;
+    .feed li { animation: rise 300ms ease-out backwards; }
+    .feed a { display: block; transition: border-color 120ms ease; padding: 16px; text-decoration: none; color: inherit;
       border: 1px solid var(--line); }
     .feed a:hover { border-color: var(--ink); }
     .top { display: flex; align-items: baseline; gap: 10px; }
@@ -123,6 +130,7 @@ export class Home {
   private readonly supabase = inject(SupabaseService);
   private readonly fines_ = inject(FinesService);
   private readonly router = inject(Router);
+  readonly sound = inject(SoundService);
 
   readonly member = signal<{ display_name: string; role: string } | null>(null);
   readonly phone = signal<string | null>(null);

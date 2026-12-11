@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CommonFine, FineType, FinesService, Member, rands } from '../core/fines.service';
 import { SupabaseService } from '../core/supabase.service';
+import { SoundService } from '../core/sound.service';
 
 /** Who, what, why. The database decides whether it is allowed. */
 @Component({
@@ -102,7 +103,7 @@ import { SupabaseService } from '../core/supabase.service';
   `,
   styles: `
     main { min-height: 100dvh; padding: 32px; max-width: 560px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 20px; }
+      display: flex; flex-direction: column; gap: 20px; animation: rise 260ms ease-out; }
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     .back:hover { color: var(--ink); }
     h1 { margin: 0; font: 700 44px/1.05 var(--font-display); letter-spacing: -0.5px; }
@@ -114,9 +115,11 @@ import { SupabaseService } from '../core/supabase.service';
     legend { margin-bottom: 8px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip { padding: 10px 14px; cursor: pointer; background: transparent;
+      transition: border-color 120ms ease, background 120ms ease;
       border: 2px solid var(--line); color: var(--ink); font-size: 15px; text-align: left; }
     .chip:hover { border-color: var(--ink); }
-    .chip.on { background: var(--acc); color: var(--on); border-color: var(--acc); }
+    .chip.on { background: var(--acc); color: var(--on); border-color: var(--acc);
+      animation: pop 180ms ease-out; }
     select, input, textarea { padding: 14px 16px; background: transparent;
       border: 2px solid var(--line); font-size: 17px; }
     textarea { resize: vertical; }
@@ -126,7 +129,7 @@ import { SupabaseService } from '../core/supabase.service';
       background: var(--acc); color: var(--on);
       font: 700 16px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
     button[type='submit']:disabled { opacity: 0.5; cursor: default; }
-    .note { margin: 0; padding: 12px 14px; border-left: 3px solid var(--hot);
+    .note { animation: shake 240ms ease-in-out; margin: 0; padding: 12px 14px; border-left: 3px solid var(--hot);
       font-size: 15px; line-height: 1.5; }
   `,
 })
@@ -134,6 +137,7 @@ export class Issue {
   private readonly fines = inject(FinesService);
   private readonly supabase = inject(SupabaseService);
   private readonly router = inject(Router);
+  private readonly sound = inject(SoundService);
 
   readonly members = signal<Member[]>([]);
   readonly types = signal<FineType[]>([]);
@@ -200,11 +204,13 @@ export class Issue {
     if (next.has(id)) next.delete(id);
     else next.add(id);
     this.picked.set(next);
+    this.sound.tap();
   }
 
   useCommon(c: CommonFine) {
     this.typeId = c.fine_type_id;
     this.reason = c.reason;
+    this.sound.tap();
   }
 
   async submit() {
@@ -220,9 +226,11 @@ export class Issue {
           ? Math.round(this.amountRands * 100)
           : null,
       });
+      this.sound.issued();
       await this.router.navigate(['/fine', id]);
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not issue the fine.');
+      this.sound.nope();
     } finally {
       this.busy.set(false);
     }

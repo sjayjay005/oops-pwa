@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 import { RouterLink } from '@angular/router';
 import { Fine, FinesService, rands } from '../core/fines.service';
 import { SupabaseService } from '../core/supabase.service';
+import { SoundService } from '../core/sound.service';
 
 /** One fine, and the button that makes it count. */
 @Component({
@@ -19,7 +20,7 @@ import { SupabaseService } from '../core/supabase.service';
         <p class="quiet">That fine isn't on your team, or it never existed.</p>
       } @else {
         <header>
-          <p class="eyebrow">{{ label(fine()!.state) }}</p>
+          <p class="eyebrow" [class.flash]="justSeconded()">{{ label(fine()!.state) }}</p>
           <h1>{{ fine()!.fine_type?.name }}</h1>
           <p class="amount">
             {{ money(fine()!.amount_cents) }}
@@ -73,7 +74,7 @@ import { SupabaseService } from '../core/supabase.service';
   `,
   styles: `
     main { min-height: 100dvh; padding: 32px; max-width: 560px; margin: 0 auto;
-      display: flex; flex-direction: column; gap: 20px; }
+      display: flex; flex-direction: column; gap: 20px; animation: rise 260ms ease-out; }
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     .back:hover { color: var(--ink); }
     .eyebrow { margin: 0; font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
@@ -102,13 +103,15 @@ import { SupabaseService } from '../core/supabase.service';
     button:disabled { opacity: 0.5; cursor: default; }
     .quiet { margin: 0; color: var(--mut); font-size: 15px; }
     .hint { margin: 0; font-size: 14px; color: var(--mut); line-height: 1.5; }
-    .note { margin: 0; padding: 12px 14px; border-left: 3px solid var(--hot);
+    .flash { animation: pop 420ms ease-out; color: var(--acc); }
+    .note { animation: shake 240ms ease-in-out; margin: 0; padding: 12px 14px; border-left: 3px solid var(--hot);
       font-size: 15px; line-height: 1.5; }
   `,
 })
 export class FineDetail {
   private readonly fines = inject(FinesService);
   private readonly supabase = inject(SupabaseService);
+  private readonly sound = inject(SoundService);
 
   /** Bound from the route by withComponentInputBinding. */
   readonly id = input.required<string>();
@@ -117,6 +120,7 @@ export class FineDetail {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+  readonly justSeconded = signal(false);
   private readonly myId = signal<string | null>(null);
 
   readonly money = rands;
@@ -181,8 +185,11 @@ export class FineDetail {
     try {
       await this.fines.second(this.id());
       this.fine.set(await this.fines.fine(this.id()));
+      this.sound.seconded();
+      this.justSeconded.set(true);
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not second the fine.');
+      this.sound.nope();
     } finally {
       this.busy.set(false);
     }
