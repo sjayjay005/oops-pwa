@@ -3,28 +3,14 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
-
-/** Countries Africa's Talking routes to, plus the two most common diaspora codes. */
-const DIAL_CODES = [
-  { code: '+27', flag: '\u{1F1FF}\u{1F1E6}', label: 'South Africa' },
-  { code: '+264', flag: '\u{1F1F3}\u{1F1E6}', label: 'Namibia' },
-  { code: '+267', flag: '\u{1F1E7}\u{1F1FC}', label: 'Botswana' },
-  { code: '+263', flag: '\u{1F1FF}\u{1F1FC}', label: 'Zimbabwe' },
-  { code: '+260', flag: '\u{1F1FF}\u{1F1F2}', label: 'Zambia' },
-  { code: '+258', flag: '\u{1F1F2}\u{1F1FF}', label: 'Mozambique' },
-  { code: '+266', flag: '\u{1F1F1}\u{1F1F8}', label: 'Lesotho' },
-  { code: '+268', flag: '\u{1F1F8}\u{1F1FF}', label: 'Eswatini' },
-  { code: '+254', flag: '\u{1F1F0}\u{1F1EA}', label: 'Kenya' },
-  { code: '+234', flag: '\u{1F1F3}\u{1F1EC}', label: 'Nigeria' },
-  { code: '+44', flag: '\u{1F1EC}\u{1F1E7}', label: 'United Kingdom' },
-  { code: '+1', flag: '\u{1F1FA}\u{1F1F8}', label: 'United States' },
-];
+import { PhoneField } from '../core/phone-field';
+import { DEFAULT_COUNTRY, isValidPhone, toE164 } from '../core/phone';
 
 /** Phone number, then the PIN we texted. Two steps, one screen. */
 @Component({
   selector: 'app-sign-in',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, PhoneField],
   template: `
     <main class="screen signin">
       <h1 aria-label="Oops">
@@ -35,39 +21,13 @@ const DIAL_CODES = [
       @if (step() === 'phone') {
         <p class="lede">Your number, so your mates can fine you.</p>
         <form (ngSubmit)="sendPin()">
-          <label for="phone">Phone number</label>
-          <div class="row">
-            <select
-              id="dial"
-              name="dial"
-              aria-label="Country dialling code"
-              [(ngModel)]="dial"
-              [disabled]="busy()"
-            >
-              @for (c of dialCodes; track c.code) {
-                <option [value]="c.code">{{ c.flag }} {{ c.code }} {{ c.label }}</option>
-              }
-            </select>
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              inputmode="tel"
-              autocomplete="tel"
-              placeholder="082 123 4567"
-              [(ngModel)]="phone"
-              [disabled]="busy()"
-              required
-            />
-          </div>
-          <p class="hint">
-            @if (preview()) {
-              Sending to <b>{{ preview() }}</b>
-            } @else {
-              A leading zero is dropped for you.
-            }
-          </p>
-          <button type="submit" [disabled]="busy() || !phone">
+          <app-phone-field
+            inputId="phone"
+            [(dial)]="dial"
+            [(number)]="phone"
+            [disabled]="busy()"
+          />
+          <button type="submit" [disabled]="busy() || !valid()">
             {{ busy() ? 'Sending...' : 'Send me a PIN' }}
           </button>
         </form>
@@ -151,19 +111,21 @@ export class SignIn {
   private readonly router = inject(Router);
   private readonly sound = inject(SoundService);
 
-  readonly dialCodes = DIAL_CODES;
   readonly step = signal<'phone' | 'pin'>('phone');
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
 
-  dial = '+27';
-  phone = '';
+  readonly dial = signal(DEFAULT_COUNTRY.code);
+  readonly phone = signal('');
   pin = '';
 
-  /** Shows the caller exactly what will be sent, so a wrong country is obvious. */
+  /** Exactly what will be dialled, so a wrong country is visible before sending. */
   preview() {
-    const local = this.localDigits();
-    return local ? `${this.dial}${local}` : '';
+    return toE164(this.dial(), this.phone());
+  }
+
+  valid() {
+    return isValidPhone(this.dial(), this.phone());
   }
 
   async sendPin() {
@@ -242,15 +204,4 @@ export class SignIn {
     this.step.set('phone');
   }
 
-  /**
-   * Local subscriber digits, with the two things people actually type stripped:
-   * a leading zero (082...) and a dialling code typed into the number box
-   * (+27 82... or 2782...).
-   */
-  private localDigits() {
-    const dial = this.dial.replace('+', '');
-    let digits = this.phone.replace(/[^0-9]/g, '');
-    if (digits.startsWith(dial) && digits.length > dial.length) digits = digits.slice(dial.length);
-    return digits.replace(/^0+/, '');
-  }
 }

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;--bg:#000;--ink:#FFF;--mut:#A6A6A6;--acc:#FFF;--on:#000;--line:#4D4D4D;--hot:#FF5C8A}
+[data-t=Zebra][data-m=light]{--bg:#FFF;--ink:#000;--mut:#595959;--acc:#000;--on:#FFF;--line:#B3B3B3;--hot:#C2185B}
+[data-t=Lion]{--bg:#17120A;--ink:#FFF6E0;--mut:#C9B892;--acc:#F0B429;--on:#17120A;--line:#5A4722}
+[data-t=Lion][data-m=light]{--bg:#FBF4E4;--ink:#2A1E08;--mut:#6B5730;--acc:#8A5A00;--on:#FFF;--line:#CDB98A;--hot:#B3123A}
+[data-t=Leopard]{--bg:#15110C;--ink:#FFF3DC;--mut:#C4B091;--acc:#F28C38;--on:#15110C;--line:#5A4632}
+[data-t=Leopard][data-m=light]{--bg:#FFF7EC;--ink:#2B1A0A;--mut:#6E5638;--acc:#A34E00;--on:#FFF;--line:#D6BE9A;--hot:#B3123A}
+[data-t=Elephant]{--bg:#101417;--ink:#EEF3F7;--mut:#A7B4BF;--acc:#9DB7CE;--on:#101417;--line:#3F4E5A}
+[data-t=Elephant][data-m=light]{--bg:#F4F6F8;--ink:#1A2228;--mut:#51606B;--acc:#3D5A73;--on:#FFF;--line:#B9C5CE;--hot:#B3123A}
+[data-t=Rhino]{--bg:#121411;--ink:#F1F4EA;--mut:#ADB5A0;--acc:#B9C78F;--on:#121411;--line:#465040}
+[data-t=Rhino][data-m=light]{--bg:#F5F6F0;--ink:#1C2117;--mut:#566049;--acc:#4C5E22;--on:#FFF;--line:#BEC5AE;--hot:#B3123A}
+[data-t=Buffalo]{--bg:#160F0D;--ink:#FBEDE7;--mut:#C7ABA0;--acc:#E07A4F;--on:#160F0D;--line:#5A3D33}
+[data-t=Buffalo][data-m=light]{--bg:#FBF2EE;--ink:#2A1610;--mut:#6F5046;--acc:#9C3F17;--on:#FFF;--line:#D4B9AD;--hot:#B3123A}
+a{color:inherit}a:hover{opacity:.8}
+@keyframes grow{0%{transform:scaleX(0)}100%{transform:none}}
+.grow{transform-origin:left;animation:grow .6s ease-out .2s both}
+@media (prefers-reduced-motion:reduce){.grow{animation:none}}
+</style>
+</helmet>
+<div data-t="{{t}}" data-m="{{m}}" style="width: 390px; height: 844px; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: Barlow, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<main style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+<header style="padding: 20px 20px 14px; display: flex; align-items: flex-end; justify-content: space-between">
+<h1 style="margin: 0; font: 700 38px/1 'Barlow Condensed', sans-serif">Stats</h1>
+<p style="margin: 0; font-size: 13px; color: var(--mut)">28 Nov to 18 Dec</p>
+</header>
+
+<section style="background: var(--acc); color: var(--on); display: grid; grid-template-columns: 20px 1fr">
+<div aria-hidden="true" style="background: repeating-linear-gradient(160deg, var(--on) 0 9px, transparent 9px 20px)"></div>
+<div style="padding: 14px 20px 16px 16px; display: flex; align-items: flex-end; justify-content: space-between">
+<div>
+<p style="margin: 0; font-size: 15px; font-weight: 600">In the pot</p>
+<p style="margin: 0; font: 700 76px/.9 'Barlow Condensed', sans-serif">R1 240</p>
+</div>
+<p style="margin: 0 0 4px; font-size: 14px; text-align: right">R310 still<br>to come in</p>
+</div>
+</section>
+
+<h2 style="margin: 0; padding: 16px 20px 8px; font: 600 21px 'Barlow Condensed', sans-serif">Most wanted</h2>
+<div style="padding: 0 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 600">
+<div style="display: grid; grid-template-columns: 60px 1fr 44px; align-items: center; gap: 10px"><span>Sipho</span><span aria-hidden="true" class="grow" style="height: 18px; background: var(--hot); width: 100%"></span><span style="text-align: right; font: 700 20px 'Barlow Condensed', sans-serif">R95</span></div>
+<div style="display: grid; grid-template-columns: 60px 1fr 44px; align-items: center; gap: 10px"><span>Jay</span><span aria-hidden="true" class="grow" style="height: 18px; background: var(--acc); width: 58%"></span><span style="text-align: right; font: 700 20px 'Barlow Condensed', sans-serif">R55</span></div>
+<div style="display: grid; grid-template-columns: 60px 1fr 44px; align-items: center; gap: 10px"><span>Lerato</span><span aria-hidden="true" class="grow" style="height: 18px; background: var(--acc); width: 32%"></span><span style="text-align: right; font: 700 20px 'Barlow Condensed', sans-serif">R30</span></div>
+<div style="display: grid; grid-template-columns: 60px 1fr 44px; align-items: center; gap: 10px"><span>Thabo</span><span aria-hidden="true" class="grow" style="height: 18px; background: var(--acc); width: 21%"></span><span style="text-align: right; font: 700 20px 'Barlow Condensed', sans-serif">R20</span></div>
+</div>
+
+<h2 style="margin: 0; padding: 20px 20px 8px; font: 600 21px 'Barlow Condensed', sans-serif">Your record</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
+<div style="padding: 10px 0 10px 20px"><p style="margin: 0; font: 700 40px/1 'Barlow Condensed', sans-serif">4</p><p style="margin: 2px 0 0; font-size: 13px; color: var(--mut)">fines taken</p></div>
+<div style="padding: 10px 0 10px 14px; border-left: 2px dashed var(--line)"><p style="margin: 0; font: 700 40px/1 'Barlow Condensed', sans-serif">7</p><p style="margin: 2px 0 0; font-size: 13px; color: var(--mut)">fines issued</p></div>
+<div style="padding: 10px 0 10px 14px; border-left: 2px dashed var(--line)"><p style="margin: 0; font: 700 40px/1 'Barlow Condensed', sans-serif">11</p><p style="margin: 2px 0 0; font-size: 13px; color: var(--mut)">seconds given</p></div>
+<div style="padding: 10px 0 10px 14px; border-left: 2px dashed var(--line)"><p style="margin: 0; font: 700 40px/1 'Barlow Condensed', sans-serif">1/3</p><p style="margin: 2px 0 0; font-size: 13px; color: var(--mut)">disputes won</p></div>
+</div>
+
+<a href="Profile.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; text-decoration: none">
+<span><span style="display: block; font-size: 15px; font-weight: 600">Awards are sealed until 18 Dec</span><span style="display: block; font-size: 13px; color: var(--mut)">The app works them out the day before the meeting.</span></span>
+<span style="font: 600 17px 'Barlow Condensed', sans-serif; text-decoration: underline">Past awards</span>
+</a>
+</main>
+
+<nav aria-label="Main" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 2px solid var(--ink); font: 600 17px 'Barlow Condensed', sans-serif">
+<a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 60px; text-decoration: none; color: var(--mut)">Home</a>
+<a href="Feed.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 60px; text-decoration: none; color: var(--mut)">Feed</a>
+<a href="Issue.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 60px; text-decoration: none; background: var(--acc); color: var(--on); font-size: 20px">Fine</a>
+<a href="Disputes.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 60px; text-decoration: none; color: var(--mut)">Disputes</a>
+<a href="Stats.dc.html" aria-current="page" style="display: flex; align-items: center; justify-content: center; min-height: 60px; text-decoration: none; box-shadow: inset 0 5px 0 var(--ink)">Stats</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Zebra","Lion","Leopard","Elephant","Rhino","Buffalo"],"default":"Zebra"},"dark":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return { t: this.props.theme ?? 'Zebra', m: (this.props.dark ?? true) ? 'dark' : 'light' };
+}
+}
+</script>
+</body>
+</html>
