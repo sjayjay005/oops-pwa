@@ -35,6 +35,7 @@ export interface Fine {
   state: FineState;
   created_at: string;
   expires_at: string;
+  validated_at: string | null;
   fine_type: { name: string } | null;
   issuer: { id: string; display_name: string } | null;
   fine_offender: { share_cents: number; state: FineState; member: { id: string; display_name: string } | null }[];
@@ -44,7 +45,7 @@ export interface Fine {
 /** The issuer is disambiguated by constraint name: member is reachable from
  *  fine three ways, so PostgREST cannot guess which one is meant. */
 const FINE_SELECT = `
-  id, amount_cents, split, reason, state, created_at, expires_at,
+  id, amount_cents, split, reason, state, created_at, expires_at, validated_at,
   fine_type ( name ),
   issuer:member!fine_issuer_id_fkey ( id, display_name ),
   fine_offender ( share_cents, state, member ( id, display_name ) ),
@@ -71,6 +72,37 @@ export interface Share {
   state: FineState;
   fine: { id: string; reason: string; created_at: string; fine_type: { name: string } | null };
 }
+
+export interface Dispute {
+  id: string;
+  reason: string;
+  created_at: string;
+  closes_at: string;
+  outcome: 'upheld' | 'overturned' | null;
+  closed_at: string | null;
+  member: { id: string; display_name: string } | null;
+  fine: {
+    id: string;
+    amount_cents: number;
+    reason: string;
+    state: FineState;
+    fine_type: { name: string } | null;
+    issuer: { id: string; display_name: string } | null;
+  };
+  dispute_vote: { member_id: string; uphold: boolean }[];
+}
+
+/** member is reachable from fine_dispute two ways, so the raiser is named. */
+const DISPUTE_SELECT = `
+  id, reason, created_at, closes_at, outcome, closed_at,
+  member:member!fine_dispute_member_id_fkey ( id, display_name ),
+  fine!inner (
+    id, amount_cents, reason, state,
+    fine_type ( name ),
+    issuer:member!fine_issuer_id_fkey ( id, display_name )
+  ),
+  dispute_vote ( member_id, uphold )
+`;
 
 @Injectable({ providedIn: 'root' })
 export class FinesService {
@@ -171,6 +203,33 @@ export class FinesService {
       p_fine_id: fineId,
       p_member_id: memberId,
       p_paid: paid,
+    });
+    if (error) throw error;
+  }
+
+  async disputes(): Promise<Dispute[]> {
+    const { data, error } = await this.db
+      .from('fine_dispute')
+      .select(DISPUTE_SELECT)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    return (data ?? []) as unknown as Dispute[];
+  }
+
+  async raiseDispute(fineId: string, reason: string): Promise<string> {
+    const { data, error } = await this.db.rpc('raise_dispute', {
+      p_fine_id: fineId,
+      p_reason: reason,
+    });
+    if (error) throw error;
+    return data as unknown as string;
+  }
+
+  async voteOnDispute(fineId: string, uphold: boolean): Promise<void> {
+    const { error } = await this.db.rpc('cast_dispute_vote', {
+      p_fine_id: fineId,
+      p_uphold: uphold,
     });
     if (error) throw error;
   }

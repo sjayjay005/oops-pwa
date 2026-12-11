@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { Fine, FinesService, rands } from '../core/fines.service';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
@@ -8,7 +9,7 @@ import { SoundService } from '../core/sound.service';
 @Component({
   selector: 'app-fine-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, FormsModule],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
@@ -67,6 +68,27 @@ import { SoundService } from '../core/sound.service';
         }
       }
 
+      @if (canDispute()) {
+        @if (!disputing()) {
+          <button class="ghost" type="button" (click)="disputing.set(true)">Dispute this</button>
+        } @else {
+          <form class="dispute" (ngSubmit)="dispute()">
+            <label for="why">Why is it unfair?</label>
+            <textarea id="why" name="why" rows="3" [(ngModel)]="why" [disabled]="busy()"></textarea>
+            <p class="hint">
+              It goes to a team vote for 48 hours. The issuer, anyone fined and the seconders
+              can't vote. A tie, or fewer than three votes, goes your way.
+            </p>
+            <div class="pair">
+              <button type="submit" [disabled]="busy() || !why.trim()">Send it to a vote</button>
+              <button class="ghost" type="button" (click)="disputing.set(false)" [disabled]="busy()">
+                Cancel
+              </button>
+            </div>
+          </form>
+        }
+      }
+
       @if (error()) {
         <p class="note" role="alert">{{ error() }}</p>
       }
@@ -101,6 +123,16 @@ import { SoundService } from '../core/sound.service';
       letter-spacing: 0.08em; text-transform: uppercase; }
     button:disabled { opacity: 0.5; cursor: default; }
     .quiet { margin: 0; color: var(--mut); font-size: 15px; }
+    .dispute { display: flex; flex-direction: column; gap: 8px; }
+    .dispute label { font: 600 13px/1.2 var(--font-display); letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--mut); }
+    textarea { padding: 12px; background: none; color: var(--ink);
+      border: 1.5px solid var(--line); font: 400 16px var(--font-body); resize: vertical; }
+    .pair { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pair button { flex: 1 1 12ch; }
+    .ghost { min-height: 48px; padding: 0 18px; cursor: pointer; background: none;
+      border: 1.5px solid var(--line); color: var(--ink);
+      font: 600 15px var(--font-display); }
     .hint { margin: 0; font-size: 14px; color: var(--mut); line-height: 1.5; }
     .flash { animation: pop 420ms ease-out; color: var(--acc); }
     .note { animation: shake 240ms ease-in-out; margin: 0; padding: 12px 14px; border-left: 3px solid var(--hot);
@@ -120,6 +152,8 @@ export class FineDetail implements OnInit {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly justSeconded = signal(false);
+  readonly disputing = signal(false);
+  why = '';
   private readonly myId = signal<string | null>(null);
 
   readonly money = rands;
@@ -165,6 +199,37 @@ export class FineDetail implements OnInit {
     if (f.fine_second.some((s) => s.member_id === me)) return "You've already seconded this.";
     if (f.state !== 'proposed' && f.state !== 'valid') return 'This fine can no longer be seconded.';
     return '';
+  }
+
+  /**
+   * Mirrors raise_dispute: only someone being fined, only while valid, and only
+   * inside the 48 hours from validation.
+   */
+  canDispute(): boolean {
+    const f = this.fine();
+    const me = this.myId();
+    if (!f || !me || f.state !== 'valid') return false;
+    if (!f.fine_offender.some((o) => o.member?.id === me)) return false;
+    const validated = f.validated_at ? new Date(f.validated_at).getTime() : null;
+    if (!validated) return false;
+    return Date.now() - validated < 48 * 3_600_000;
+  }
+
+  async dispute() {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.fines.raiseDispute(this.id(), this.why);
+      this.sound.seconded();
+      this.disputing.set(false);
+      this.why = '';
+      this.fine.set(await this.fines.fine(this.id()));
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not raise the dispute.');
+      this.sound.nope();
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   label(state: string): string {
