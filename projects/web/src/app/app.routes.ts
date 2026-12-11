@@ -43,5 +43,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./fines/disputes').then((m) => m.Disputes),
   },
+  {
+    path: 'themes',
+    canActivate: [authGuard],
+    loadComponent: () => import('./fines/themes').then((m) => m.Themes),
+  },
   { path: '**', redirectTo: '' },
 ];

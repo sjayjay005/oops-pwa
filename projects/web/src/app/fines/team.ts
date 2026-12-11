@@ -118,11 +118,9 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
                  [(ngModel)]="windowHours" [disabled]="busy()" />
           <p class="hint">Unseconded fines are buried once this runs out.</p>
 
-          <label for="theme">Theme</label>
-          <select id="theme" name="theme" [ngModel]="themeChoice()"
-                  (ngModelChange)="previewTheme($event)" [disabled]="busy()">
-            @for (t of themes; track t) { <option [value]="t">{{ t }}</option> }
-          </select>
+          <a class="link-row" routerLink="/themes">
+            <span>Team theme, season and sounds</span><span aria-hidden="true">&rarr;</span>
+          </a>
 
           <button class="save" type="button" (click)="save()" [disabled]="busy()">
             {{ busy() ? 'Saving...' : 'Save settings' }}
@@ -170,6 +168,10 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
       background: var(--acc); color: var(--on);
       font: 700 15px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
     .hint { margin: 0; font-size: 14px; color: var(--mut); }
+    .link-row { display: flex; align-items: center; justify-content: space-between;
+      min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line);
+      text-decoration: none; color: inherit; font-size: 15px; font-weight: 600; }
+    .link-row:hover { border-color: var(--ink); }
     .meeting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 8px 12px; padding: 12px 14px; border: 1.5px solid var(--line); margin-bottom: 6px; }
     .mline { margin: 0; font-size: 16px; font-weight: 600; }

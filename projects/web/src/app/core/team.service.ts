@@ -11,6 +11,48 @@ export interface Team {
   theme: Theme;
   second_window_hours: number;
   monthly_cap_cents: number;
+  season_key: string | null;
+  season_auto: boolean;
+  sound_on: boolean;
+}
+
+export interface Season {
+  key: string;
+  name: string;
+  tag: string;
+  note: string;
+  accent: string | null;
+  starts_month: number | null;
+  starts_day: number | null;
+  ends_month: number | null;
+  ends_day: number | null;
+  sort: number;
+}
+
+const MODE_KEY = 'oops.mode';
+
+/**
+ * Whether a season covers a given day. Month-and-day rather than dates,
+ * because a season recurs; a range that wraps the new year (none yet, but
+ * nothing stops one) is handled by comparing month-day as a number.
+ */
+export function seasonCovers(s: Season, on: Date): boolean {
+  if (s.starts_month === null || s.ends_month === null) return false;
+  const md = (m: number, d: number) => m * 100 + d;
+  const today = md(on.getMonth() + 1, on.getDate());
+  const from = md(s.starts_month, s.starts_day ?? 1);
+  const to = md(s.ends_month, s.ends_day ?? 31);
+  return from <= to ? today >= from && today <= to : today >= from || today <= to;
+}
+
+/** The season actually in force: the admin's pick, or today's if set to auto. */
+export function effectiveSeason(team: Team | null, seasons: Season[], on = new Date()): Season | null {
+  if (!team) return null;
+  if (team.season_auto) {
+    const dated = seasons.find((s) => seasonCovers(s, on));
+    if (dated) return dated;
+  }
+  return seasons.find((s) => s.key === team.season_key) ?? null;
 }
 
 export interface Meeting {
@@ -32,17 +74,82 @@ export class TeamService {
   async team(): Promise<Team | null> {
     const { data, error } = await this.db
       .from('team')
-      .select('id, name, theme, second_window_hours, monthly_cap_cents')
+      .select('id, name, theme, second_window_hours, monthly_cap_cents, season_key, season_auto, sound_on')
       .maybeSingle();
     if (error) throw error;
     const team = (data as Team) ?? null;
-    if (team) this.applyTheme(team.theme);
+    if (team) {
+      this.applyTheme(team.theme);
+      this.applyMode(this.mode());
+      // The season in force may be today's rather than the admin's pick.
+      try {
+        this.applySeason(effectiveSeason(team, await this.seasons()));
+      } catch {
+        this.applySeason(null);
+      }
+    }
     return team;
   }
 
   /** The six animal palettes live in styles.css, keyed off data-theme. */
   applyTheme(theme: Theme) {
     document.documentElement.dataset['theme'] = theme;
+  }
+
+  /**
+   * A season only ever overrides the accent. The requirement is explicit that a
+   * theme changes colours and nothing else, so layout and type stay put.
+   */
+  applySeason(season: Season | null) {
+    const root = document.documentElement;
+    if (season?.accent) {
+      root.style.setProperty('--acc', season.accent);
+      root.dataset['season'] = season.key;
+    } else {
+      root.style.removeProperty('--acc');
+      delete root.dataset['season'];
+    }
+  }
+
+  /** Dark or light is each member's own choice, so it lives on the device. */
+  mode(): 'dark' | 'light' {
+    try {
+      return localStorage.getItem(MODE_KEY) === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  }
+
+  applyMode(mode: 'dark' | 'light') {
+    document.documentElement.dataset['mode'] = mode;
+    try {
+      localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      // Private browsing can refuse storage; the choice just will not persist.
+    }
+  }
+
+  async seasons(): Promise<Season[]> {
+    const { data, error } = await this.db.from('season').select('*').order('sort');
+    if (error) throw error;
+    return (data ?? []) as Season[];
+  }
+
+  async setLook(patch: {
+    theme?: Theme;
+    seasonKey?: string | null;
+    clearSeason?: boolean;
+    seasonAuto?: boolean;
+    soundOn?: boolean;
+  }): Promise<void> {
+    const { error } = await this.db.rpc('set_team_look', {
+      p_theme: patch.theme ?? null,
+      p_season_key: patch.seasonKey ?? null,
+      p_clear_season: patch.clearSeason ?? false,
+      p_season_auto: patch.seasonAuto ?? null,
+      p_sound_on: patch.soundOn ?? null,
+    });
+    if (error) throw error;
   }
 
   /** The next meeting still to happen. RLS keeps it to the caller's team. */
