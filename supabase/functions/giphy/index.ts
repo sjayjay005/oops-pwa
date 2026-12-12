@@ -182,17 +182,26 @@ Deno.serve(async (req) => {
 
   // Shorter than the gateway's own patience, so the answer comes from here --
   // naming the step -- rather than arriving as a bare 504.
-  const deadline = new Promise<Response>((resolve) =>
-    setTimeout(() => {
+  //
+  // The handle must be cleared when the work finishes first. Left running, the
+  // timer fires long after the response has gone and logs a timeout that never
+  // happened -- which is exactly what sent me chasing a stall that was really a
+  // fast 401 -- and it keeps the isolate alive past its work, which the runtime
+  // is entitled to kill.
+  let timer: number | undefined;
+  const deadline = new Promise<Response>((resolve) => {
+    timer = setTimeout(() => {
       console.error(`giphy: timed out after ${last}`);
       resolve(json({ error: `Giphy search stalled after: ${last}` }, 504));
-    }, 15000),
-  );
+    }, 15000);
+  });
 
   try {
     return await Promise.race([handle(req, stage), deadline]);
   } catch (e) {
     console.error(`giphy: threw after ${last}:`, e instanceof Error ? e.message : e);
     return json({ error: `Giphy search failed after: ${last}` }, 500);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 });
