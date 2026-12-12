@@ -32,20 +32,21 @@ describe('BackgroundPicker', () => {
     return (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
   }
 
-  it('renders a tile per photo with the photographer named', () => {
+  it('renders a tile per photo', () => {
     fixture.componentRef.setInput('photos', [photo('1', 'Thabo M'), photo('2', 'Lerato K')]);
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.shot')).toHaveLength(2);
-    expect(text()).toContain('Thabo M');
-    expect(text()).toContain('Lerato K');
+    const tiles = (fixture.nativeElement as HTMLElement).querySelectorAll('.shot');
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0]?.getAttribute('aria-label')).toContain('Thabo M');
+    expect(tiles[1]?.getAttribute('aria-label')).toContain('Lerato K');
   });
 
-  it('credits Pexels whenever results are shown, as the licence requires', () => {
+  it('credits Pexels, as the licence requires', () => {
     fixture.componentRef.setInput('photos', [photo('1')]);
     fixture.detectChanges();
 
-    expect(text()).toContain('Photos provided by Pexels');
+    expect(text()).toContain('Powered by Pexels');
   });
 
   it('emits the photo that was tapped rather than acting on it', () => {
@@ -80,12 +81,22 @@ describe('BackgroundPicker', () => {
     expect(asked).toHaveLength(0);
   });
 
-  it('shows each photo its dimensions, since the shape is the point', () => {
-    fixture.componentRef.setInput('photos', [photo('1')]);
+  it('names the photographer and the size of the one being chosen', () => {
+    fixture.componentRef.setInput('photos', [photo('1', 'Thabo M')]);
+    fixture.componentRef.setInput('chosen', photo('1', 'Thabo M'));
     fixture.detectChanges();
 
+    expect(text()).toContain('Thabo M');
     expect(text()).toContain('1280');
     expect(text()).toContain('2276');
+  });
+
+  it('gives each tile a label naming the photographer, since the tile is only an image', () => {
+    fixture.componentRef.setInput('photos', [photo('1', 'Lerato K')]);
+    fixture.detectChanges();
+
+    const tile = (fixture.nativeElement as HTMLElement).querySelector('.shot');
+    expect(tile?.getAttribute('aria-label')).toContain('Lerato K');
   });
 
   it('separates nothing matched from nothing the right shape', () => {

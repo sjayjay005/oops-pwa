@@ -1,9 +1,5 @@
-<section class="picker">
+<section class="wrap">
   <h3>Background photo</h3>
-  <p class="hint">
-    A photograph behind the app instead of the woven pattern. It sits under a
-    scrim so names and amounts stay readable.
-  </p>
 
   @if (currentCredit(); as credit) {
     <p class="current">
@@ -14,54 +10,53 @@
     </p>
   }
 
-  <div class="search">
-    <label class="sr-only" for="photo-q">Search Pexels</label>
+  <div class="picker">
     <input
-      id="photo-q"
       name="photo-q"
       type="search"
-      placeholder="savannah, concrete, rugby..."
+      placeholder="Search Pexels"
       [(ngModel)]="query"
       (keyup.enter)="search()"
       [disabled]="searching()"
     />
     <button type="button" (click)="search()" [disabled]="searching()">
-      {{ searching() ? 'Looking...' : 'Search' }}
+      {{ searching() ? '...' : 'Search' }}
     </button>
-  </div>
 
-  @if (photos().length > 0) {
-    <ul class="grid">
+    <div class="results">
       @for (photo of photos(); track photo.id) {
-        <li>
-          <button
-            type="button"
-            class="shot"
-            [class.on]="isChosen(photo)"
-            [attr.aria-pressed]="isChosen(photo)"
-            (click)="picked.emit(photo)"
-          >
-            <img [src]="photo.preview" [alt]="photo.alt" loading="lazy" />
-            <span class="by">{{ photo.credit }}</span>
-            <span class="size">{{ photo.width }}&times;{{ photo.height }}</span>
-          </button>
-        </li>
+        <button
+          type="button"
+          class="shot"
+          [class.on]="isChosen(photo)"
+          [attr.aria-pressed]="isChosen(photo)"
+          [attr.aria-label]="photo.alt + ', by ' + photo.credit"
+          (click)="picked.emit(photo)"
+        >
+          <img [src]="photo.preview" [alt]="photo.alt" loading="lazy" />
+        </button>
       }
-    </ul>
-    <p class="licence">
-      Tall photos only, so a phone screen does not crop the subject away.
-      Photos provided by Pexels; photographers are credited on the app.
-    </p>
-  } @else if (searching()) {
-    <p class="hint">Looking...</p>
-  } @else if (allWrongShape) {
-    <p class="hint">
-      Pexels had {{ foundBeforeFiltering() }} of those, but none tall enough for a
-      phone. Try a word that suits an upright photo.
-    </p>
-  } @else if (nothingMatched) {
-    <p class="hint">Nothing matched that. Try another word.</p>
-  } @else {
-    <p class="hint">Search for something that suits the team.</p>
-  }
+
+      @if (searching()) {
+        <p class="hint">Looking...</p>
+      } @else if (photos().length === 0 && allWrongShape) {
+        <p class="hint">
+          Pexels had {{ foundBeforeFiltering() }} of those, but none tall enough for a
+          phone. Try a word that suits an upright photo.
+        </p>
+      } @else if (photos().length === 0 && nothingMatched) {
+        <p class="hint">Nothing matched that. Try another word.</p>
+      } @else if (photos().length === 0) {
+        <p class="hint">Nothing yet. Search for something that suits the team.</p>
+      }
+    </div>
+
+    @if (chosen(); as pick) {
+      <p class="hint picked">
+        {{ pick.credit }} &middot; {{ pick.width }}&times;{{ pick.height }}
+      </p>
+    }
+
+    <p class="hint">Tall photos only, so a phone does not crop the subject away. Powered by Pexels.</p>
+  </div>
 </section>

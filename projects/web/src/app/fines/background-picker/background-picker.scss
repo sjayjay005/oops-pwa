@@ -1,27 +1,17 @@
-.picker {
+.wrap {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 8px;
 }
 
 h3 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: var(--h-card);
-}
-
-.hint,
-.licence {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--mut);
-  line-height: 1.4;
+  font: 700 var(--h-card) / 1.1 var(--font-display);
 }
 
 .current {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 15px;
 
   a {
     color: var(--ink);
@@ -29,7 +19,7 @@ h3 {
 }
 
 .clear {
-  margin-left: 0.4rem;
+  margin-left: 6px;
   border: 0;
   background: none;
   padding: 0;
@@ -38,48 +28,61 @@ h3 {
   cursor: pointer;
 }
 
-.search {
+.picker {
   display: flex;
-  gap: 0.5rem;
-
-  input {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  button {
-    flex: 0 0 auto;
-  }
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border: 1.5px solid var(--line);
 }
 
-.grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.picker > input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  background: none;
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  font: 400 15px var(--font-body);
+}
+
+.picker > button {
+  min-height: 44px;
+  padding: 0 14px;
+  cursor: pointer;
+  border: 0;
+  background: var(--acc);
+  color: var(--on);
+  font: 600 14px var(--font-display);
+}
+
+.results {
+  flex: 1 0 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 0.4rem;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
 }
 
 .shot {
-  position: relative;
-  display: block;
-  width: 100%;
   padding: 0;
-  border: 2px solid transparent;
-  background: none;
   cursor: pointer;
-  line-height: 0;
+  background: none;
+  border: 1px solid var(--line);
 
   img {
     width: 100%;
-    aspect-ratio: 3 / 4;
+    height: 90px;
     object-fit: cover;
     display: block;
   }
 
   &.on {
-    border-color: var(--hot);
+    border-color: var(--acc);
+    outline: 2px solid var(--acc);
+    outline-offset: -3px;
   }
 
   &:focus-visible {
@@ -88,38 +91,15 @@ h3 {
   }
 }
 
-.size {
-  position: absolute;
-  top: 0;
-  right: 0;
-  padding: 1px 3px;
-  font-size: 0.6rem;
-  line-height: 1.2;
-  color: #fff;
-  background: rgb(0 0 0 / 55%);
+.hint {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mut);
+}
+
+.picked {
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
-}
-
-.by {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 2px 4px;
-  font-size: 0.65rem;
-  line-height: 1.2;
-  color: #fff;
-  background: rgb(0 0 0 / 55%);
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
