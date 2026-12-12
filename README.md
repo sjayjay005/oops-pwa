@@ -1,162 +1,271 @@
+<p align="center">
+  <img src="projects/web/public/icons/og-card.png" alt="Oops. Team fines, seconded by your mates." width="720">
+</p>
+
+<p align="center">
+  <a href="https://github.com/sjayjay005/oops-pwa/actions/workflows/ci.yml"><img src="https://github.com/sjayjay005/oops-pwa/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+</p>
+
+<p align="center">
+  <a href="https://oopsfines.pages.dev"><strong>Open the app</strong></a> ·
+  <a href="https://github.com/sjayjay005/oops-pwa/wiki">Wiki</a> ·
+  <a href="https://github.com/sjayjay005/oops-pwa/wiki/Requirements">Requirements</a> ·
+  <a href="./CONTRIBUTING.md">Contributing</a>
+</p>
+
 # Oops
 
-Team fines, seconded by your mates. A progressive web app where anyone on a team can fine a colleague, and the fine only counts once at least two other people second it. Unseconded fines go to the Graveyard.
+Oops is an installable web app for team fines. Anyone on a team can fine a
+colleague, and the fine only counts once at least two other people second it.
+Fines that nobody seconds go to the Graveyard.
 
-Open source under the MIT licence. Built to run on free tiers.
+It is open source under the MIT licence and built to run on free tiers.
 
-## Architecture
+## Contents
 
-Code layout, layer boundaries and naming are defined in
-[ARCHITECTURE.md](./ARCHITECTURE.md). [CLAUDE.md](./CLAUDE.md) is the short
-form that AI agents load automatically. Read the first before adding code.
+- [Features](#features)
+- [How a fine works](#how-a-fine-works)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Project layout](#project-layout)
+- [Deployment](#deployment)
+- [Configuration](#configuration)
+- [Documentation](#documentation)
+- [Project status](#project-status)
+- [Contributing](#contributing)
+- [Security](#security)
+- [Licence](#licence)
 
-## Stack
+## Features
+
+| Area | What it does |
+| --- | --- |
+| Sign-in | Phone number and a one-time PIN sent by SMS |
+| Teams | A team is started from the app. Members have roles: member, treasurer, admin |
+| Fines | Issue a fine to one or more people, with a reason and optional photo or video proof |
+| Seconding | A fine is valid once two other people second it. Otherwise it is buried in the Graveyard |
+| Disputes | The person fined can dispute a fine, and the team votes on it |
+| The tab and payment | What each person owes, payment by EFT with a per-member reference, and a pot ledger |
+| Fines meeting | Schedule the meeting, with a countdown on Home |
+| Stats | The pot, Most Wanted and each person's record |
+| Themes | Six animal themes, four seasons, dark mode, sounds and an optional photo background |
+| Comments | Comments and GIFs on a fine |
+| Fair play | Per-team limits on how often one person can be fined, content reporting and data rights |
+| Notifications | Web push, and installable as a PWA with offline support |
+
+## How a fine works
+
+1. A member issues a fine against a colleague.
+2. Two other members second it. The person who issued it and the person fined cannot.
+3. With two seconds the fine is valid and goes on the offender's tab. Without them after 48 hours it goes to the Graveyard.
+4. The offender can dispute it. The team votes, and a tie goes to the offender.
+5. Fines are settled at the fines meeting or by EFT, and the money goes into the pot.
+
+These rules are enforced in the database, in `supabase/migrations`, and not only
+in the app. The full rules are in the
+[requirements](https://github.com/sjayjay005/oops-pwa/wiki/Requirements).
+
+## Tech stack
 
 | Part | Tool |
 | --- | --- |
-| App | Angular 22, installable PWA (`projects/web`) |
-| Backend | Supabase: Postgres, phone sign-in, real-time, storage (`supabase/`) |
-| Hosting | GitHub Pages, deployed by GitHub Actions |
-| SMS | Your own vendor, through Supabase's Send SMS hook |
+| App | Angular 22, TypeScript, installable PWA with a service worker (`projects/web`) |
+| Backend | Supabase: Postgres with row-level security, phone sign-in, real-time, storage and Edge Functions (`supabase/`) |
+| Hosting | Cloudflare Pages |
+| SMS | Africa's Talking, through Supabase's Send SMS hook |
+| Tests | Vitest for unit tests, Playwright for browser tests |
+| CI | GitHub Actions |
 
-The rules that matter (who may second, when a fine becomes valid, when it is buried) are enforced in the database, in `supabase/migrations`.
+## Getting started
 
-## Run it locally
+You need Node 22, which is what CI uses.
 
 ```bash
-npm install
+npm ci
 npm start        # http://localhost:4200
-npm test
-npm run build
 ```
 
-Pull requests also run the `migrations` job in `.github/workflows/ci.yml`, which applies every file in `supabase/migrations` to an empty local database. To do the same on your machine (needs Docker): `npx supabase db start && npx supabase db reset --no-seed`.
+| Command | What it does |
+| --- | --- |
+| `npm start` | Serve the app locally |
+| `npm test -- --watch=false` | Run the unit tests once (Vitest) |
+| `npx ng lint` | Lint the workspace |
+| `npm run build` | Production build |
+| `npm run e2e` | Browser tests (Playwright, phone-sized Chromium) |
 
-Browser tests live in `e2e/` and run with `npm run e2e` (Playwright, phone-sized Chromium; first run `npx playwright install chromium`). They cover the signed-out paths and block every call to the backend.
+Before the first browser test run, install the browser with
+`npx playwright install chromium`. The browser tests cover the signed-out paths
+and block every call to the backend.
 
-## Layout
+### Database
+
+The schema and rules are the numbered files in `supabase/migrations`. To apply
+all of them to an empty local database (needs Docker):
+
+```bash
+npx supabase db start
+npx supabase db reset --no-seed
+```
+
+To apply new migrations to the hosted project:
+
+```bash
+npx supabase db push --remote
+```
+
+Without `--remote` the CLI targets the local Docker stack.
+
+## Project layout
 
 ```
 projects/web/          the PWA
 supabase/migrations/   database schema and rules
-.github/workflows/     build, test and deploy to GitHub Pages
+supabase/functions/    Edge Functions: send-sms, send-push, giphy, pexels, file-reports
+e2e/                   Playwright browser tests
+redirect/              the page that forwards the old GitHub Pages address
+tools/eslint/          the project's own lint rules
+.github/workflows/     CI and scheduled jobs
 ```
 
-A Chrome extension (`projects/extension`) is planned as a second front end on the same backend.
+Code layout, layer boundaries and naming are defined in
+[ARCHITECTURE.md](./ARCHITECTURE.md), which is binding. [CLAUDE.md](./CLAUDE.md)
+is the short form that AI agents load automatically. Read the first before
+adding code.
 
-## Where it lives
+A Chrome extension (`projects/extension`) is planned as a second front end on
+the same backend.
 
-**[oopsfines.pages.dev](https://oopsfines.pages.dev)** — the app, and the page to
-send colleagues.
+## Deployment
 
-Also served from GitHub Pages at `sjayjay005.github.io/oops-pwa/`, from the same
-build and the same tests. The only difference is the base href: `/` on
-Cloudflare, `/oops-pwa/` on GitHub. The URL is the app's identity -- the service
-worker, the stored session and the installed icon all belong to an origin -- so
-moving between them means reinstalling and signing in again.
+The app is served from **[oopsfines.pages.dev](https://oopsfines.pages.dev)** on
+Cloudflare Pages. The tests run in the Cloudflare build command, so a failing
+test blocks the deploy.
 
-## Setup
+The old address, `sjayjay005.github.io/oops-pwa/`, redirects to the new one. The
+URL is the app's identity: the service worker, the stored session and the
+installed icon all belong to an origin, so anyone who installed the app from the
+old address has to reinstall and sign in again.
 
-The app builds and the deploy pipeline is in place. The backend is not connected yet.
+GitHub Actions runs these workflows:
 
-| Step | State |
-| --- | --- |
-| Angular workspace builds and tests | done |
-| GitHub Pages workflow | in the repo, needs Pages switched on |
-| Supabase project | created, linked |
-| Database migrations run | 0001-0023 applied |
-| Phone sign-in and SMS hook | working, through Africa's Talking |
-| App wired to Supabase | done |
-| Seed data | superseded: a team is started from the app |
+| Workflow | When | What it does |
+| --- | --- | --- |
+| `ci.yml` | Pushes to `master` and every pull request | Lint, unit tests, build, migrations against an empty database, browser tests |
+| `deploy.yml` | Push to `master` | Publishes the redirect page to GitHub Pages |
+| `send-push.yml` | Every 5 minutes | Sends queued push notifications |
+| `file-reports.yml` | Every 15 minutes | Files problem reports as issues |
+| `keep-awake.yml` | Daily | Keeps the free-tier Supabase project from pausing |
 
-### Manual steps
+## Configuration
 
-1. **Turn on Pages.** Settings > Pages > Source: *GitHub Actions*. Without this the
-   deploy job fails even when the build passes.
-2. **Enable phone sign-in.** Authentication > Sign In / Providers > Phone.
-   Sending a PIN also needs the Send SMS hook, which is not built yet.
-3. **Seed the database.** Paste `supabase/seed.sql` into the SQL Editor, replace
-   the three `REPLACE_ME` values there (not in the file), and run it.
+Nothing secret belongs in this repo. The Supabase URL, the publishable key and
+the public VAPID key in `projects/web/src/environments` are designed to ship in
+the browser. Everything else is a Supabase secret or a GitHub repository secret.
+Bank details and each team's Giphy key live in the database.
 
-Migrations go up with `npx supabase db push --remote`. Without `--remote` the
-CLI targets a local Docker stack instead, and silently does nothing useful.
+### Push notifications
 
-Verified on this machine: `npm ci`, `npm test -- --watch=false` (1 test), `npx ng build web`.
+The `send-push` function needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+`VAPID_SUBJECT` and `PUSH_CRON_SECRET` as Supabase secrets. The workflow that
+calls it needs `SUPABASE_FUNCTIONS_URL` and `PUSH_CRON_SECRET` as repository
+secrets.
 
-## Status
-
-The app is live and most of it is built: phone sign-in, teams, issuing and
-seconding, the tab, disputes, the meeting, themes and seasons, comments with
-GIFs, mug shots, photo and video proof, stats, EFT payment and the pot ledger.
-
-Nothing has yet been used by a signed-in person. See [the plan](https://github.com/sjayjay005/oops-pwa/wiki/Plan)
-for what is built, what is missing, what order it goes in, and the open
-questions that need answering by a person rather than by code.
-
-## Secrets
-
-Nothing secret belongs in this repo. Supabase keys, the SMS vendor's credentials and the Giphy key go in Supabase and GitHub secrets. Bank details live in the database.
-
-## Team background photos
+### Team background photos
 
 An admin can set a photograph as the team's background instead of the woven
-pattern, from Theme and seasons -> Background.
+pattern, from Theme and seasons > Background.
 
 Photos come from Pexels through the `pexels` Edge Function, which keeps the API
-key server-side. Set it once:
+key on the server. Set it once:
 
-```
+```bash
 npx supabase secrets set PEXELS_API_KEY=<key from pexels.com/api>
 ```
 
 Without it the picker reports that no key is set up and nothing else breaks.
 
-Two things are enforced rather than trusted:
+Two things are enforced and not left to trust:
 
 - **The URL host is pinned** to `images.pexels.com` by a check constraint and
   again in `set_team_background`. Otherwise an admin could point every member's
-  background at any URL on the internet, which is a tracking pixel installed by
-  someone whose only right is naming the team.
+  background at any URL on the internet, which would work as a tracking pixel.
 - **A photo cannot be stored without its photographer**, because the Pexels
   licence requires the credit wherever the photo appears.
 
-## House style: workplace or mates
+### House style: workplace or mates
 
-Two of the fair-play limits are the team's own, under Team -> Settings -> House
-style, with a preset for each kind of room:
+Two of the fair-play limits are the team's own, under Team > Settings > House
+style, with a preset for each kind of team:
 
 | | Workplace | Mates |
-|---|---|---|
+| --- | --- | --- |
 | Times you may fine the same person per week | 2 | 6 |
 | Most of a month's fines one person may take | 40% | off |
 
 Either can be turned off by leaving it empty. The monthly cap is separate and
-was always per-team.
+is also set per team.
 
 **Reporting content, raising a dispute and the data rights are not
-configurable.** A team that can switch off the way someone says "this has gone
-too far" has removed the thing the other guardrails exist to back up.
+configurable.** They are how someone says "this has gone too far", and the other
+limits exist to back them up.
 
-## Reporting a problem
+### Problem reports
 
-Profile -> Something not working? files a report. The words stay in the
-`problem_report` table; the ticket carries only the reference, the area and the
+Profile > Something not working? files a report. The words stay in the
+`problem_report` table. The ticket carries only the reference, the area and the
 browser details, because a report written in a hurry names people and quotes
-fines, and a tracker is somewhere else run by somebody else.
+fines.
 
-Setup, once:
+To set it up:
 
-1. Create a **private** repository for the tickets, e.g. `oops-issues`.
+1. Create a **private** repository for the tickets, for example `oops-issues`.
 2. Make a fine-grained token with **Issues: read and write** on it.
 3. Tell the function about both:
 
-```
-npx supabase secrets set GITHUB_TOKEN=<token>
-npx supabase secrets set GITHUB_ISSUE_REPO=sjayjay005/oops-issues
-npx supabase secrets set REPORTS_CRON_SECRET=$(openssl rand -hex 32)
-```
+   ```bash
+   npx supabase secrets set GITHUB_TOKEN=<token>
+   npx supabase secrets set GITHUB_ISSUE_REPO=sjayjay005/oops-issues
+   npx supabase secrets set REPORTS_CRON_SECRET=$(openssl rand -hex 32)
+   ```
 
-4. Add repository secrets `SUPABASE_FUNCTIONS_URL` and `REPORTS_CRON_SECRET`
-   so `.github/workflows/file-reports.yml` can call it.
+4. Add the repository secrets `SUPABASE_FUNCTIONS_URL` and `REPORTS_CRON_SECRET`
+   so that `.github/workflows/file-reports.yml` can call the function.
 
-Reports pile up safely in the table until the tracker is configured.
+Reports stay in the table until the tracker is configured.
+
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [Requirements](https://github.com/sjayjay005/oops-pwa/wiki/Requirements) | What the app should do. The source of truth for what to build |
+| [Plan](https://github.com/sjayjay005/oops-pwa/wiki/Plan) | What is built, what is missing and the order of work |
+| [Design](https://github.com/sjayjay005/oops-pwa/wiki/Design) | The reference design for every screen |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Code layout and conventions |
+| [CONTRIBUTING.md](./CONTRIBUTING.md) | How to make a change |
+| [SECURITY.md](./SECURITY.md) | How to report a vulnerability |
+
+## Project status
+
+The app is live and most of it is built: phone sign-in, teams, issuing and
+seconding, the tab, disputes, the meeting, themes and seasons, comments with
+GIFs, mug shots, photo and video proof, stats, EFT payment and the pot ledger.
+
+Nothing has yet been used by a signed-in person. See
+[the plan](https://github.com/sjayjay005/oops-pwa/wiki/Plan) for what is built,
+what is missing, the order of work, and the open questions that need a person to
+answer them.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) and the
+[code of conduct](./CODE_OF_CONDUCT.md) first. For anything larger than a small
+fix, open an issue so that the approach is agreed before you write code.
+
+## Security
+
+Report vulnerabilities privately, as described in [SECURITY.md](./SECURITY.md).
+Do not open a public issue.
+
+## Licence
+
+[MIT](./LICENSE) © 2026 Jay Ntshwenyese
