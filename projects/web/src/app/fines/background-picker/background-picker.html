@@ -1,0 +1,54 @@
+<section class="picker">
+  <h3>Background photo</h3>
+  <p class="hint">
+    A photograph behind the app instead of the woven pattern. It sits under a
+    scrim so names and amounts stay readable.
+  </p>
+
+  @if (currentCredit(); as credit) {
+    <p class="current">
+      Showing a photo by
+      <a [href]="currentLink()" target="_blank" rel="noopener noreferrer">{{ credit }}</a>
+      on Pexels.
+      <button type="button" class="clear" (click)="cleared.emit()">Use the pattern instead</button>
+    </p>
+  }
+
+  <div class="search">
+    <label class="sr-only" for="photo-q">Search Pexels</label>
+    <input
+      id="photo-q"
+      name="photo-q"
+      type="search"
+      placeholder="savannah, concrete, rugby..."
+      [(ngModel)]="query"
+      (keyup.enter)="search()"
+      [disabled]="searching()"
+    />
+    <button type="button" (click)="search()" [disabled]="searching()">
+      {{ searching() ? 'Looking...' : 'Search' }}
+    </button>
+  </div>
+
+  @if (photos().length > 0) {
+    <ul class="grid">
+      @for (photo of photos(); track photo.id) {
+        <li>
+          <button
+            type="button"
+            class="shot"
+            [class.on]="isChosen(photo)"
+            [attr.aria-pressed]="isChosen(photo)"
+            (click)="picked.emit(photo)"
+          >
+            <img [src]="photo.preview" [alt]="photo.alt" loading="lazy" />
+            <span class="by">{{ photo.credit }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+    <p class="licence">Photos provided by Pexels. Photographers are credited on the app.</p>
+  } @else if (!searching()) {
+    <p class="hint">Search for something that suits the team.</p>
+  }
+</section>

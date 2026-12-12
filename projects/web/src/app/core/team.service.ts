@@ -1,6 +1,29 @@
 import { Injectable, inject } from '@angular/core';
+import { functionError } from './fines.service';
 import { SupabaseService } from './supabase.service';
 import { Member } from './fines.service';
+
+export interface Photo {
+  id: string;
+  alt: string;
+  url: string;
+  preview: string;
+  credit: string;
+  link: string;
+}
+
+const PHOTO_FIELDS = ['id', 'alt', 'url', 'preview', 'credit', 'link'] as const;
+
+function isPhoto(value: unknown): value is Photo {
+  if (typeof value !== 'object' || value === null) return false;
+  return PHOTO_FIELDS.every((f) => f in value && typeof Reflect.get(value, f) === 'string');
+}
+
+function photosFrom(payload: unknown): Photo[] {
+  if (typeof payload !== 'object' || payload === null || !('photos' in payload)) return [];
+  const photos: unknown = payload.photos;
+  return Array.isArray(photos) ? photos.filter(isPhoto) : [];
+}
 
 export const THEMES = ['zebra', 'lion', 'leopard', 'elephant', 'rhino', 'buffalo'] as const;
 
@@ -31,6 +54,9 @@ export interface Team {
   /** Whether a Giphy key exists, without revealing it (CG-5). */
   giphy_enabled: boolean;
   giphy_rating: 'g' | 'pg' | 'pg-13' | 'r';
+  background_url: string | null;
+  background_credit: string | null;
+  background_link: string | null;
   bank_name: string | null;
   account_name: string | null;
   account_number: string | null;
@@ -117,7 +143,7 @@ export class TeamService {
     const { data, error } = await this.db
       .from('team')
       .select(
-        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
+        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
       )
       .maybeSingle();
     if (error) throw error;
@@ -131,6 +157,7 @@ export class TeamService {
           };
     if (team) {
       this.applyTheme(team.theme);
+      this.applyBackground(team.background_url);
       this.applyMode(this.mode());
       // The season in force may be today's rather than the admin's pick.
       try {
@@ -145,6 +172,17 @@ export class TeamService {
   /** The six animal palettes live in styles.css, keyed off data-theme. */
   applyTheme(theme: Theme): void {
     document.documentElement.dataset['theme'] = theme;
+  }
+
+  applyBackground(url: string | null): void {
+    const root = document.documentElement;
+    if (url) {
+      root.style.setProperty('--photo', `url("${encodeURI(url)}")`);
+      root.dataset['photo'] = 'on';
+    } else {
+      root.style.removeProperty('--photo');
+      delete root.dataset['photo'];
+    }
   }
 
   /**
@@ -358,6 +396,24 @@ export class TeamService {
    * rather than a field on update_team: it is admin-gated separately, and a
    * team can want it without touching anything else.
    */
+  async searchPhotos(q: string): Promise<Photo[]> {
+    const response = await this.supabase.client.functions.invoke<unknown>('pexels', {
+      body: { q },
+    });
+    const error: unknown = response.error;
+    if (error) throw new Error(await functionError(error));
+    return photosFrom(response.data);
+  }
+
+  async setBackground(photo: Photo | null): Promise<void> {
+    const { error } = await this.db.rpc('set_team_background', {
+      p_url: photo?.url ?? '',
+      p_credit: photo?.credit ?? '',
+      p_link: photo?.link ?? '',
+    });
+    if (error) throw error;
+  }
+
   async setDiscreetPush(on: boolean): Promise<void> {
     const { error } = await this.db.rpc('set_discreet_push', { p_on: on });
     if (error) throw error;

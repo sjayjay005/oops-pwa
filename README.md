@@ -92,3 +92,26 @@ questions that need answering by a person rather than by code.
 ## Secrets
 
 Nothing secret belongs in this repo. Supabase keys, the SMS vendor's credentials and the Giphy key go in Supabase and GitHub secrets. Bank details live in the database.
+
+## Team background photos
+
+An admin can set a photograph as the team's background instead of the woven
+pattern, from Theme and seasons -> Background.
+
+Photos come from Pexels through the `pexels` Edge Function, which keeps the API
+key server-side. Set it once:
+
+```
+npx supabase secrets set PEXELS_API_KEY=<key from pexels.com/api>
+```
+
+Without it the picker reports that no key is set up and nothing else breaks.
+
+Two things are enforced rather than trusted:
+
+- **The URL host is pinned** to `images.pexels.com` by a check constraint and
+  again in `set_team_background`. Otherwise an admin could point every member's
+  background at any URL on the internet, which is a tracking pixel installed by
+  someone whose only right is naming the team.
+- **A photo cannot be stored without its photographer**, because the Pexels
+  licence requires the credit wherever the photo appears.
