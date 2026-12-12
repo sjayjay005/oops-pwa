@@ -18,6 +18,16 @@ The short version, so there is no excuse for getting it wrong:
   reasons or comment bodies reach a log line, ever.
 - **`implementations` orchestrates.** It is the only layer that knows both
   where data comes from and what the screen looks like. Routes point here.
+- **Every component and service has a `.spec.ts`.** Test the public surface
+  only. For a component, public means *what the template uses* — everything
+  else is private by design and is tested through the public call that uses it.
+  Never widen a member so a test can reach it.
+- **No comments.** Rename the thing, extract a named function, or write the
+  test. A comment is the one part of the file nothing keeps honest.
+- **No `any`, no `as`, no `!`, no `enum`.** `unknown` only as a doorway,
+  narrowed within a few lines — never resting in a signature or a field.
+  Impossible states are impossible: discriminated unions, not loose booleans.
+  `strict` and `noUncheckedIndexedAccess` are on; keep the build clean.
 
 ## Project rules that predate the architecture and still hold
 

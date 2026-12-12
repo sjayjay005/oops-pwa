@@ -18,8 +18,16 @@ export interface Country {
   sample: string;
 }
 
+const SOUTH_AFRICA: Country = {
+  code: '+27',
+  flag: '🇿🇦',
+  name: 'South Africa',
+  nsn: [9],
+  sample: '082 123 4567',
+};
+
 export const COUNTRIES: Country[] = [
-  { code: '+27', flag: '🇿🇦', name: 'South Africa', nsn: [9], sample: '082 123 4567' },
+  SOUTH_AFRICA,
   { code: '+264', flag: '🇳🇦', name: 'Namibia', nsn: [8, 9], sample: '081 123 4567' },
   { code: '+267', flag: '🇧🇼', name: 'Botswana', nsn: [7, 8], sample: '71 123 456' },
   { code: '+263', flag: '🇿🇼', name: 'Zimbabwe', nsn: [9], sample: '71 123 4567' },
@@ -33,7 +41,7 @@ export const COUNTRIES: Country[] = [
   { code: '+1', flag: '🇺🇸', name: 'United States', nsn: [10], sample: '202 555 0147' },
 ];
 
-export const DEFAULT_COUNTRY = COUNTRIES[0];
+export const DEFAULT_COUNTRY: Country = SOUTH_AFRICA;
 
 export function countryFor(code: string): Country {
   return COUNTRIES.find((c) => c.code === code) ?? DEFAULT_COUNTRY;

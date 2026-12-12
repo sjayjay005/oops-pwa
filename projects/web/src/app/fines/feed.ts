@@ -247,9 +247,10 @@ export class Feed {
 
   offenders(f: Fine): string {
     const names = f.fine_offender.map((o) => o.member?.display_name ?? 'someone');
-    if (names.length === 0) return 'nobody';
-    if (names.length === 1) return names[0];
-    const last = names[names.length - 1];
+    const [first] = names;
+    if (first === undefined) return 'nobody';
+    if (names.length === 1) return first;
+    const last = names[names.length - 1] ?? first;
     return `${names.slice(0, -1).join(', ')} and ${last}`;
   }
 

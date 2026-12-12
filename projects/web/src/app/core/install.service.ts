@@ -124,10 +124,8 @@ export class InstallService {
     const at = Number(InstallService.read(InstallService.DISMISSED) ?? 0);
     if (!at) return true;
     const refusals = Number(InstallService.read(InstallService.REFUSALS) ?? 1);
-    const days =
-      InstallService.BACKOFF_DAYS[
-        Math.min(refusals, InstallService.BACKOFF_DAYS.length) - 1
-      ];
+    const steps = InstallService.BACKOFF_DAYS;
+    const days = steps[Math.min(refusals, steps.length) - 1] ?? steps[steps.length - 1] ?? 14;
     return Date.now() - at > days * 86_400_000;
   }
 

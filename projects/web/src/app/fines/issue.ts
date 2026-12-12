@@ -222,7 +222,8 @@ export class Issue {
       this.members.set(members);
       this.types.set(types);
       this.commons.set(commons);
-      if (types.length > 0) this.typeId = types[0].id;
+      const [firstType] = types;
+      if (firstType) this.typeId = firstType.id;
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not load the form.');
     } finally {

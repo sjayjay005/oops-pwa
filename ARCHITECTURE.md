@@ -3,7 +3,7 @@
 **Read this before writing any code in this repository.** It is written for AI
 agents and for people, and it is binding on both. Where it conflicts with what
 you see in existing code, this document wins and the existing code is wrong —
-see [Migration status](#9-migration-status) for what that means in practice.
+see [Migration status](#12-migration-status) for what that means in practice.
 
 ---
 
@@ -422,19 +422,209 @@ rule for this project and it does not bend.
 
 ---
 
-## 9. Migration status
+## 9. Testing
+
+**Every component has a spec. Every service has a spec.** A file shipped
+without one is unfinished, not "covered later".
+
+### Test the public surface, never the private one
+
+A spec exercises what a caller can reach. It never reaches inside to call a
+private method, and it never widens a method to `public` so a test can get at
+it — a test that forces a design change to run is testing the wrong thing.
+
+Private behaviour is tested **through** the public call that uses it. If a
+private method cannot be reached that way, it is dead code: delete it.
+
+### What counts as public
+
+For a component the line is sharp, and it is the only rule you need:
+
+> **If the template uses it, it is public. Everything else is private by design.**
+
+```ts
+export class FineCard {
+  readonly fine = input.required<Fine>();      // template binds it  -> public
+  readonly seconded = output<string>();        // template emits it  -> public
+  protected readonly label = computed(...);    // template reads it  -> test via the DOM
+  private tally(...): number { ... }           // template cannot    -> private, test through label
+}
+```
+
+Inputs, outputs and anything the template binds are the contract. Mark the rest
+`private`, and prefer `protected` for members a template reads — the template
+can see `protected`, the outside world cannot.
+
+So a component spec drives the component the way the application does: set
+inputs, render, read the DOM, assert the outputs. Not by poking at fields.
+
+```ts
+it('names both people when a fine has two offenders', () => {
+  const fixture = TestBed.createComponent(FineCard);
+  fixture.componentRef.setInput('fine', fineWith(['Thabo', 'Mo']));
+  fixture.detectChanges();
+  expect(text(fixture)).toContain('Thabo and Mo');
+});
+```
+
+### A test must be seen to fail
+
+Write the test, **break the behaviour, watch it go red**, then restore. A test
+that passes against the bug it was written for is worse than no test: it
+reports safety that is not there. This repo has shipped exactly that — a spec
+asserting "does not throw" against an async call, which passed with the bug
+present because the throw became a rejected promise.
+
+---
+
+## 10. No comments
+
+**Code says what it does. Names say what it means. Tests say what it must do.**
+A comment says what someone believed at the time, and nothing keeps it honest —
+it survives the refactor that invalidates it and then misleads with authority.
+
+Instead of a comment:
+
+- rename the thing
+- extract the condition into a named function
+- write the test that states the rule
+
+```ts
+// no
+// check if the fine is still waiting for a second second
+if (f.state === 'proposed' && f.seconds.length < 2 && !expired(f)) { }
+
+// yes
+if (needsSecondFrom(f, me)) { }
+```
+
+No block comments on classes, no `/** */` on obvious members, no commented-out
+code — delete it, git remembers.
+
+**The exception, and it is narrow:** a fact imposed from outside that the code
+cannot state, where a reader would otherwise reasonably undo the line. "This
+project's auto-grant re-grants EXECUTE after DDL, so the revoke lives in its
+own migration" is not derivable from the SQL and has already been rediscovered
+the hard way. Those live in `supabase/migrations/*.sql`, which is a different
+medium with no names to rename and no tests to write. **TypeScript gets no
+such exemption.**
+
+---
+
+## 11. Types and state
+
+`strict` and `noUncheckedIndexedAccess` are on in `tsconfig.json` and the
+project compiles clean under both. Keep it that way.
+
+### Banned outright
+
+| Smell | Why | Instead |
+|---|---|---|
+| `any` | Switches off type checking wherever it spreads | A real type, or a generic |
+| `as Foo` | Silences the compiler without checking reality | A type guard, or parse and validate |
+| `x!` | Hides a crash rather than handling it | `?.`, `??`, or a guard clause that returns early |
+| `enum` | Emits runtime JS and reverse-maps numerically | `as const` object plus a union of its values |
+
+```ts
+const FineState = { Proposed: 'proposed', Valid: 'valid', Buried: 'buried' } as const;
+type FineState = (typeof FineState)[keyof typeof FineState];
+```
+
+### `unknown` is a doorway, not a destination
+
+`unknown` is the right type for a value that has genuinely not been checked
+yet — a `JSON.parse` result, a caught error. It is **not** allowed to rest
+anywhere: not in an exported signature, not on a field, not as a return type.
+It appears, gets narrowed in the next few lines, and is gone.
+
+```ts
+// yes: narrowed immediately
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+// no: unknown as a contract
+export function load(): Promise<unknown> { }
+```
+
+### No impossible states
+
+Three booleans describe eight states when only three exist, and nothing stops
+`isLoading && isError` being true at once. Use a discriminated union, and the
+compiler will force every branch to be handled.
+
+```ts
+type Load<T> =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'error'; error: AppError }
+  | { status: 'ready'; data: T };
+```
+
+### Name the domain, not the primitive
+
+`issueFine(a: string, b: string)` accepts the arguments in the wrong order
+without complaint. Brand the ids so the compiler catches it.
+
+```ts
+export type MemberId = string & { readonly __brand: 'MemberId' };
+export type TeamId = string & { readonly __brand: 'TeamId' };
+```
+
+Branded types and any other type-level machinery live in `@oops/types`. Keep
+business logic to plain interfaces and unions: conditional types, nested
+ternaries and `infer` chains in a component are a readability problem wearing a
+cleverness costume.
+
+### Boundaries are annotated, not inferred
+
+Every exported function and every network call states its return type. Leaving
+it to inference means a change inside quietly changes the contract outside, and
+nothing fails until something far away does.
+
+### Arguments
+
+More than three positional parameters becomes an options object with an
+interface. `issueFine(typeId, memberIds, reason, amount, proof)` has an order
+nobody remembers; `issueFine(details: IssueFine)` has none to remember.
+
+### Enforcement
+
+`tsconfig.json` carries `strict` and `noUncheckedIndexedAccess` today.
+**The ESLint half is not installed yet** — adding it is still outstanding:
+
+```js
+rules: {
+  '@typescript-eslint/no-explicit-any': 'error',
+  '@typescript-eslint/no-non-null-assertion': 'error',
+  '@typescript-eslint/explicit-module-boundary-types': 'error',
+  '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+  '@typescript-eslint/no-unsafe-assignment': 'error',
+  '@typescript-eslint/no-unsafe-return': 'error',
+}
+```
+
+---
+
+## 12. Migration status
 
 **Be honest about where this repo actually is.** As of this document:
 
 | | State |
 |---|---|
 | Components with inline templates | **18** — all violate §1 |
+| Components with no `.spec.ts` | **17 of 19** — all violate §9 |
+| Comment lines in app TypeScript | **413** — all violate §10 |
+| Non-null `!` assertions | **23** — all violate §11 |
+| `as` type assertions | **17** — all violate §11 |
+| `any` in app code | **0** — already clean |
 | Components with `templateUrl` | 1 |
 | `.scss` files | **0** — the project is on plain CSS |
 | `libs/` directory | does not exist |
 | `infrastructure` equivalents | none as a layer. No `Logger` class and no redaction anywhere; **17** raw `console.*` calls in `supabase/functions` (app code has none); **8** direct `localStorage` accesses across 3 services, each with its own try/catch |
 | `bff/` directory | does not exist; the backend is Supabase Edge Functions |
-| ESLint config | none, so **nothing here is currently enforced** |
+| `strict` + `noUncheckedIndexedAccess` | **on, and the project compiles clean** — turned on with this document, which surfaced 8 real unchecked-index bugs, all fixed |
+| ESLint config | none, so **§3, §10 and the §11 lint rules are unenforced** |
 
 So this document describes the target, not the present. The stance:
 
@@ -455,7 +645,7 @@ introducing a BFF means deciding what moves behind it.
 
 ---
 
-## 10. Checklist before you call it done
+## 13. Checklist before you call it done
 
 - [ ] Four files per component: `.ts`, `.html`, `.scss`, `.spec.ts`
 - [ ] Styles are SCSS and use `ui-core` tokens — no hard-coded colours
@@ -468,6 +658,15 @@ introducing a BFF means deciding what moves behind it.
 - [ ] JWTs decoded only in `infrastructure/auth`, and never trusted for
       authorisation
 - [ ] Imports cross boundaries through `@oops/*`, never relative paths
+- [ ] Every component and service has a `.spec.ts` beside it
+- [ ] The spec drives the public surface only — inputs, outputs, the DOM.
+      Nothing private is called directly, nothing was widened to let a test in
+- [ ] No comments. The name, the extracted function or the test says it instead
+- [ ] No `any`, no `as`, no `!`, no `enum`. `unknown` narrowed on the spot,
+      never left in a signature
+- [ ] State is a discriminated union, not a pile of booleans
+- [ ] Exported functions and network boundaries annotate their return type
+- [ ] More than three positional arguments became an options object
 - [ ] The spec fails when the behaviour is broken — verify by breaking it
 
 That last one is not rhetorical. A test written after the fact that passes

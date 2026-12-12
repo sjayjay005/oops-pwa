@@ -326,7 +326,8 @@ export class TeamScreen {
       const [types, commons] = await Promise.all([this.fines.fineTypes(), this.fines.commonFines()]);
       this.fineTypes.set(types);
       this.commons.set(commons);
-      if (types.length) this.newCommonType = types[0].id;
+      const [firstType] = types;
+      if (firstType) this.newCommonType = firstType.id;
       this.team.set(team);
       this.members.set(members);
       this.isAdmin.set(me?.role === 'admin');
