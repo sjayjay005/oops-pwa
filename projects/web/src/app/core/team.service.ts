@@ -15,6 +15,20 @@ export type ProblemArea = (typeof PROBLEM_AREAS)[number];
 
 const APP_VERSION = 'web';
 
+export const RSVP_ANSWERS = ['going', 'maybe', 'out'] as const;
+export type RsvpAnswer = (typeof RSVP_ANSWERS)[number];
+
+export function isRsvpAnswer(value: string | null): value is RsvpAnswer {
+  return value !== null && RSVP_ANSWERS.some((a) => a === value);
+}
+
+export interface RollRow {
+  member_id: string;
+  display_name: string;
+  answer: RsvpAnswer | null;
+  attended: boolean | null;
+}
+
 export interface JoinCode {
   code: string;
   expiresAt: string;
@@ -463,6 +477,34 @@ export class TeamService {
       p_link: photo?.link ?? '',
     });
     if (error) throw error;
+  }
+
+  async setRsvp(meetingId: string, answer: RsvpAnswer): Promise<void> {
+    const { error } = await this.db.rpc('set_rsvp', {
+      p_meeting_id: meetingId,
+      p_answer: answer,
+    });
+    if (error) throw error;
+  }
+
+  async markAttendance(meetingId: string, memberId: string, attended: boolean): Promise<void> {
+    const { error } = await this.db.rpc('mark_attendance', {
+      p_meeting_id: meetingId,
+      p_member_id: memberId,
+      p_attended: attended,
+    });
+    if (error) throw error;
+  }
+
+  async meetingRoll(meetingId: string): Promise<RollRow[]> {
+    const { data, error } = await this.db.rpc('meeting_roll', { p_meeting_id: meetingId });
+    if (error) throw error;
+    return (data ?? []).map((r) => ({
+      member_id: r.member_id,
+      display_name: r.display_name,
+      answer: isRsvpAnswer(r.answer) ? r.answer : null,
+      attended: r.attended,
+    }));
   }
 
   async setPayLink(url: string, proxy: string): Promise<void> {

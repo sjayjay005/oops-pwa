@@ -1,0 +1,46 @@
+<section class="rsvp">
+  <h2>Who is coming</h2>
+
+  <div class="tally">
+    <span><strong>{{ count('going') }}</strong> going</span>
+    <span><strong>{{ count('maybe') }}</strong> maybe</span>
+    <span><strong>{{ count('out') }}</strong> out</span>
+    @if (silent > 0) { <span class="quiet"><strong>{{ silent }}</strong> not said</span> }
+  </div>
+
+  <div class="pick" role="group" aria-label="Your answer">
+    <button type="button" [class.on]="mine() === 'going'" [attr.aria-pressed]="mine() === 'going'"
+            [disabled]="busy()" (click)="answered.emit('going')">I am going</button>
+    <button type="button" [class.on]="mine() === 'maybe'" [attr.aria-pressed]="mine() === 'maybe'"
+            [disabled]="busy()" (click)="answered.emit('maybe')">Maybe</button>
+    <button type="button" [class.on]="mine() === 'out'" [attr.aria-pressed]="mine() === 'out'"
+            [disabled]="busy()" (click)="answered.emit('out')">Cannot make it</button>
+  </div>
+
+  @if (roll().length > 0) {
+    <ul class="roll">
+      @for (row of roll(); track row.member_id) {
+        <li [class.broke]="brokeTheirWord(row)">
+          <span class="who">{{ row.display_name }}</span>
+          <span class="said">{{ label(row) }}</span>
+          @if (canMark()) {
+            <button type="button" class="mark" [class.on]="row.attended === true"
+                    [attr.aria-pressed]="row.attended === true" [disabled]="busy()"
+                    [attr.aria-label]="'Mark ' + row.display_name + ' as here'"
+                    (click)="marked.emit({ memberId: row.member_id, attended: row.attended !== true })">
+              {{ row.attended === true ? 'Here' : row.attended === false ? 'Missed it' : 'Mark' }}
+            </button>
+          } @else if (row.attended !== null) {
+            <span class="said">{{ row.attended ? 'Here' : 'Missed it' }}</span>
+          }
+        </li>
+      }
+    </ul>
+    @if (canMark()) {
+      <p class="hint">
+        Marking someone absent does not fine them. Somebody still has to issue it,
+        and two people still have to second it.
+      </p>
+    }
+  }
+</section>
