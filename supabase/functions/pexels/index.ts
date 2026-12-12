@@ -10,6 +10,7 @@
 // which is the fault 0033 fixed across thirteen SQL functions.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { activeTeamOf } from '../_shared/active-team.ts';
 
 const PEXELS = 'https://api.pexels.com/v1/search';
 
@@ -137,36 +138,3 @@ Deno.serve(async (req) => {
   // person staring at an empty grid.
   return json({ photos, found: found.length, kept: photos.length }, 200);
 });
-
-async function activeTeamOf(
-  admin: ReturnType<typeof createClient>,
-  userId: string,
-): Promise<string | null> {
-  const { data: chosen } = await admin
-    .from('active_team')
-    .select('team_id')
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (chosen?.team_id) {
-    const { data: stillOn } = await admin
-      .from('member')
-      .select('team_id')
-      .eq('user_id', userId)
-      .eq('team_id', chosen.team_id)
-      .eq('active', true)
-      .maybeSingle();
-    if (stillOn) return stillOn.team_id as string;
-  }
-
-  const { data: oldest } = await admin
-    .from('member')
-    .select('team_id')
-    .eq('user_id', userId)
-    .eq('active', true)
-    .order('created_at')
-    .limit(1)
-    .maybeSingle();
-
-  return (oldest?.team_id as string | undefined) ?? null;
-}

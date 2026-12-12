@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CommonFine, FineType, FinesService, Member } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
 import { ShareService } from '../core/share.service';
@@ -257,6 +257,29 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
             />
           }
 
+          <fieldset class="danger">
+            <legend>Close this team</legend>
+            @if (blockers().length > 0) {
+              <p class="hint">
+                {{ blockers().join(', ') }} {{ blockers().length === 1 ? 'is' : 'are' }} still
+                active. Pause everyone else before you can close it.
+              </p>
+            } @else {
+              <p class="hint">
+                The fines, the ledger and who paid what are kept. The team stops
+                appearing for everyone and nobody can be fined on it again. There is
+                no undo in the app.
+              </p>
+              <label for="confirmname">Type <strong>{{ team()?.name }}</strong> to confirm</label>
+              <input id="confirmname" name="confirmname" [(ngModel)]="closeTyped"
+                     [disabled]="busy()" autocomplete="off" />
+              <button type="button" class="wreck" (click)="close()"
+                      [disabled]="busy() || closeTyped.trim() !== team()?.name">
+                Close this team for good
+              </button>
+            }
+          </fieldset>
+
           <a class="link-row" routerLink="/themes">
             <span>Team theme, season and sounds</span><span aria-hidden="true">&rarr;</span>
           </a>
@@ -276,6 +299,12 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
     .fairplay { border: 1.5px solid var(--line); padding: 12px; display: flex;
       flex-direction: column; gap: 10px; }
     .fairplay legend { font: 700 15px var(--font-display); padding: 0 6px; }
+    .danger { border: 1.5px solid var(--hot); padding: 12px; display: flex;
+      flex-direction: column; gap: 10px; }
+    .danger legend { font: 700 15px var(--font-display); padding: 0 6px; color: var(--hot); }
+    .wreck { min-height: 48px; padding: 0 18px; cursor: pointer; background: var(--hot);
+      color: #fff; border: 0; font: 700 15px var(--font-display); }
+    .wreck:disabled { background: var(--line); color: var(--mut); cursor: default; }
     .joincode { margin: 0; font: 700 clamp(26px,9vw,36px)/1 var(--font-display);
       letter-spacing: 0.22em; }
     .switch { display: flex; border: 1.5px solid var(--line); }
@@ -349,6 +378,7 @@ export class TeamScreen {
   private readonly sharer = inject(ShareService);
   private readonly supabase = inject(SupabaseService);
   private readonly fines = inject(FinesService);
+  private readonly router = inject(Router);
 
   readonly themes = THEMES;
   readonly team = signal<Team | null>(null);
@@ -380,6 +410,7 @@ export class TeamScreen {
   teamName = '';
   payLink = '';
   payShap = '';
+  closeTyped = '';
   windowHours = 48;
   discreetPush = false;
   weeklyLimit: number | null = 2;
@@ -391,6 +422,14 @@ export class TeamScreen {
 
   protected readonly joinLabel = signal('Share the link');
   protected readonly roll = signal<RollRow[]>([]);
+  protected readonly blockers = signal<string[]>([]);
+
+  protected async close(): Promise<void> {
+    await this.run(async () => {
+      await this.teams.closeTeam(this.closeTyped.trim());
+      await this.router.navigate(['/home']);
+    });
+  }
   protected readonly myAnswer = signal<RsvpAnswer | null>(null);
 
   private async loadRoll(): Promise<void> {
@@ -525,6 +564,8 @@ export class TeamScreen {
       this.members.set(members);
       this.isAdmin.set(me?.role === 'admin');
       this.fillSettings(team);
+      await this.loadRoll();
+      this.blockers.set(await this.teams.closeBlockers());
     } catch (e) {
       this.error.set(this.msg(e));
     } finally {

@@ -10,6 +10,7 @@
 // let anyone borrow another team's key.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { activeTeamOf } from '../_shared/active-team.ts';
 
 const GIPHY = 'https://api.giphy.com/v1/gifs';
 
@@ -89,23 +90,13 @@ async function handle(req: Request, stage: (s: string) => void): Promise<Respons
   }
 
   stage('jwt decoded');
-  const { data: me, error: meError } = await admin
-    .from('member')
-    .select('team_id')
-    .eq('user_id', userId)
-    .eq('active', true)
-    .limit(1)
-    .maybeSingle();
-  if (meError) {
-    console.error('member lookup failed:', meError.message);
-    return json({ error: 'Could not work out which team you are on' }, 500);
-  }
+  const teamId = await activeTeamOf(admin, userId);
   stage('member found');
-  if (!me) return json({ error: 'You are not on a team' }, 403);
+  if (!teamId) return json({ error: 'You are not on a team' }, 403);
 
   const [{ data: secret }, { data: team }] = await Promise.all([
-    admin.from('team_secret').select('giphy_key').eq('team_id', me.team_id).maybeSingle(),
-    admin.from('team').select('giphy_rating').eq('id', me.team_id).maybeSingle(),
+    admin.from('team_secret').select('giphy_key').eq('team_id', teamId).maybeSingle(),
+    admin.from('team').select('giphy_rating').eq('id', teamId).maybeSingle(),
   ]);
 
   stage('secret read');
