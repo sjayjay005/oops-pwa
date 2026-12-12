@@ -20,13 +20,26 @@ function json(body: unknown, status: number) {
   });
 }
 
+// A shared secret compared with !== leaks its prefix through timing. The
+// window is tiny behind HTTPS on the public internet, but a constant-time
+// compare costs nothing and removes the argument.
+async function sameSecret(given: string | null, expected: string): Promise<boolean> {
+  if (!given) return false;
+  const digest = async (s: string) =>
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   // Not the anon key and not a user's token: this is a scheduled job, so it
   // carries its own shared secret and nothing else can run it.
   const expected = Deno.env.get('PUSH_CRON_SECRET');
-  if (!expected || req.headers.get('x-cron-secret') !== expected) {
+  if (!expected || !(await sameSecret(req.headers.get('x-cron-secret'), expected))) {
     return json({ error: 'Not for you' }, 401);
   }
 
