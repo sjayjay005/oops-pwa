@@ -1,6 +1,37 @@
 import { Injectable, signal } from '@angular/core';
 
-interface Note { hz: number; at: number; for: number; gain?: number; type?: OscillatorType }
+interface Note {
+  hz: number;
+  at: number;
+  for: number;
+  gain?: number;
+  type?: OscillatorType;
+  toHz?: number;
+}
+
+export const FINE_SOUNDS = ['clown', 'airhorn', 'whistle', 'chime'] as const;
+export type FineSound = (typeof FINE_SOUNDS)[number];
+
+export function isFineSound(value: string | null): value is FineSound {
+  return value !== null && FINE_SOUNDS.some((s) => s === value);
+}
+
+const FINE_VOICES: Record<FineSound, Note[]> = {
+  clown: [
+    { hz: 392, toHz: 233, at: 0, for: 0.17, type: 'square', gain: 0.07 },
+    { hz: 349, toHz: 208, at: 0.19, for: 0.22, type: 'square', gain: 0.07 },
+  ],
+  airhorn: [
+    { hz: 196, at: 0, for: 0.42, type: 'sawtooth', gain: 0.05 },
+    { hz: 294, at: 0, for: 0.42, type: 'sawtooth', gain: 0.04 },
+    { hz: 392, at: 0, for: 0.42, type: 'square', gain: 0.03 },
+  ],
+  whistle: [{ hz: 700, toHz: 1900, at: 0, for: 0.3, type: 'sine', gain: 0.05 }],
+  chime: [
+    { hz: 392, at: 0, for: 0.09 },
+    { hz: 587.33, at: 0.07, for: 0.14 },
+  ],
+};
 
 const KEY = 'oops.muted';
 
@@ -26,12 +57,20 @@ export class SoundService {
     }
   }
 
-  /** A fine lands. */
+  readonly fineSound = signal<FineSound>('clown');
+
+  setFineSound(sound: FineSound): void {
+    this.fineSound.set(sound);
+  }
+
+  /** A fine lands. Whatever the team chose is what they hear. */
   issued(): void {
-    this.play([
-      { hz: 392, at: 0, for: 0.09 },
-      { hz: 587.33, at: 0.07, for: 0.14 },
-    ]);
+    this.play(FINE_VOICES[this.fineSound()]);
+  }
+
+  /** Playing one back while choosing it. */
+  preview(sound: FineSound): void {
+    this.play(FINE_VOICES[sound]);
   }
 
   /** Someone backs you up. */
@@ -66,9 +105,13 @@ export class SoundService {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = n.type ?? 'sine';
-      osc.frequency.value = n.hz;
-
       const start = ctx.currentTime + n.at;
+      osc.frequency.setValueAtTime(n.hz, start);
+      // A honk and a slide-whistle are both a pitch moving, which a fixed
+      // frequency cannot express.
+      if (n.toHz !== undefined) {
+        osc.frequency.exponentialRampToValueAtTime(n.toHz, start + n.for);
+      }
       const peak = n.gain ?? 0.08;
       // Ramped rather than switched: a square-edged gain change clicks.
       gain.gain.setValueAtTime(0.0001, start);

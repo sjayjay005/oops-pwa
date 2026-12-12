@@ -1,0 +1,13 @@
+# Cloudflare Pages applies these to every response.
+#
+# frame-ancestors and X-Frame-Options both say the same thing because older
+# browsers only understand the header. The app's main actions are one tap --
+# second this fine, mark it paid -- which is exactly what a clickjacking frame
+# is for, and the people most likely to try it are the ones already on the team.
+
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), payment=(), usb=()
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'

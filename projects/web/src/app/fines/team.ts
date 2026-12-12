@@ -189,24 +189,25 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
 
           <fieldset class="fairplay">
             <legend>House style</legend>
-            <p class="hint">
-              A workplace and a group of mates do not want the same brakes.
-              These two are the team's; reporting and disputes are not
-              negotiable and stay on.
-            </p>
-            <div class="presets">
-              <button type="button" (click)="preset('workplace')" [disabled]="busy()">Workplace</button>
-              <button type="button" (click)="preset('mates')" [disabled]="busy()">Mates</button>
+
+            <div class="switch" role="radiogroup" aria-label="House style">
+              <button type="button" role="radio" [attr.aria-checked]="style() === 'workplace'"
+                      [class.on]="style() === 'workplace'" (click)="preset('workplace')"
+                      [disabled]="busy()">Workplace</button>
+              <button type="button" role="radio" [attr.aria-checked]="style() === 'mates'"
+                      [class.on]="style() === 'mates'" (click)="preset('mates')"
+                      [disabled]="busy()">Mates</button>
             </div>
 
-            <label for="weekly">Times one person may fine the same person each week</label>
-            <input id="weekly" name="weekly" type="number" min="1" max="50"
-                   [(ngModel)]="weeklyLimit" [disabled]="busy()" placeholder="off" />
-
-            <label for="share">Most of a month's fines one person may take, as a percentage</label>
-            <input id="share" name="share" type="number" min="10" max="100"
-                   [(ngModel)]="sharePercent" [disabled]="busy()" placeholder="off" />
-            <p class="hint">Leave either empty to turn that limit off.</p>
+            <p class="hint">
+              @if (style() === 'workplace') {
+                Twice a week against the same person, and nobody takes more than
+                40% of the month's fines.
+              } @else {
+                Six a week against the same person, and no share limit.
+              }
+              Reporting and disputes are not negotiable and stay on either way.
+            </p>
           </fieldset>
 
           <label class="check" for="discreet">
@@ -235,9 +236,15 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
   `,
   styles: `
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
-    .fairplay { border: 1px solid var(--line); padding: 0.7rem; display: flex; flex-direction: column; gap: 0.4rem; }
-    .fairplay legend { font-family: var(--font-display); font-weight: 700; padding: 0 0.3rem; }
-    .presets { display: flex; gap: 0.5rem; }
+    .fairplay { border: 1.5px solid var(--line); padding: 12px; display: flex;
+      flex-direction: column; gap: 10px; }
+    .fairplay legend { font: 700 15px var(--font-display); padding: 0 6px; }
+    .switch { display: flex; border: 1.5px solid var(--line); }
+    .switch button { flex: 1; min-height: 46px; cursor: pointer; border: 0; background: none;
+      color: var(--mut); font: 700 15px var(--font-display); letter-spacing: 0.04em; }
+    .switch button.on { background: var(--acc); color: var(--on); }
+    .switch button:focus-visible { outline: 3px solid var(--hot); outline-offset: -3px; }
+    .fairplay .hint { margin: 0; font-size: 13px; line-height: 1.45; color: var(--mut); }
     .check { display: flex; align-items: center; gap: 0.55rem; cursor: pointer; }
     .check input { width: 1.1rem; height: 1.1rem; accent-color: var(--acc); }
     .back:hover { color: var(--ink); }
@@ -339,6 +346,10 @@ export class TeamScreen {
 
   constructor() {
     void this.load();
+  }
+
+  protected style(): 'workplace' | 'mates' {
+    return this.sharePercent === null && (this.weeklyLimit ?? 0) > 2 ? 'mates' : 'workplace';
   }
 
   protected preset(kind: 'workplace' | 'mates'): void {

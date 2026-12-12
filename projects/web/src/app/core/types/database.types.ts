@@ -932,6 +932,7 @@ export type Database = {
           branch_code: string | null
           created_at: string
           discreet_push: boolean
+          fine_sound: string
           giphy_enabled: boolean
           giphy_rating: string
           id: string
@@ -958,6 +959,7 @@ export type Database = {
           branch_code?: string | null
           created_at?: string
           discreet_push?: boolean
+          fine_sound?: string
           giphy_enabled?: boolean
           giphy_rating?: string
           id?: string
@@ -983,6 +985,7 @@ export type Database = {
           branch_code?: string | null
           created_at?: string
           discreet_push?: boolean
+          fine_sound?: string
           giphy_enabled?: boolean
           giphy_rating?: string
           id?: string
@@ -1205,6 +1208,7 @@ export type Database = {
         Args: { p_fine_id: string; p_kind: string; p_ref: string }
         Returns: undefined
       }
+      set_fine_sound: { Args: { p_sound: string }; Returns: undefined }
       set_fine_type_amounts: {
         Args: {
           p_amount_cents?: number

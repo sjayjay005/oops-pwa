@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { functionError } from './fines.service';
+import { FineSound, SoundService, isFineSound } from './sound.service';
 import { SupabaseService } from './supabase.service';
 import { Member } from './fines.service';
 
@@ -84,6 +85,7 @@ export interface Team {
   /** Whether a Giphy key exists, without revealing it (CG-5). */
   giphy_enabled: boolean;
   giphy_rating: 'g' | 'pg' | 'pg-13' | 'r';
+  fine_sound: FineSound;
   per_target_weekly_limit: number | null;
   max_share_percent: number | null;
   background_url: string | null;
@@ -166,6 +168,7 @@ export interface Meeting {
 @Injectable({ providedIn: 'root' })
 export class TeamService {
   private readonly supabase = inject(SupabaseService);
+  private readonly sounds = inject(SoundService);
   private get db() {
     return this.supabase.client;
   }
@@ -175,7 +178,7 @@ export class TeamService {
     const { data, error } = await this.db
       .from('team')
       .select(
-        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, per_target_weekly_limit, max_share_percent, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
+        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, fine_sound, per_target_weekly_limit, max_share_percent, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
       )
       .maybeSingle();
     if (error) throw error;
@@ -186,10 +189,12 @@ export class TeamService {
             ...data,
             theme: isTheme(data.theme) ? data.theme : DEFAULT_THEME,
             giphy_rating: isGiphyRating(data.giphy_rating) ? data.giphy_rating : 'pg',
+            fine_sound: isFineSound(data.fine_sound) ? data.fine_sound : 'clown',
           };
     if (team) {
       this.applyTheme(team.theme);
       this.applyBackground(team.background_url);
+      this.sounds.setFineSound(team.fine_sound);
       this.applyMode(this.mode());
       // The season in force may be today's rather than the admin's pick.
       try {
@@ -443,6 +448,11 @@ export class TeamService {
       p_credit: photo?.credit ?? '',
       p_link: photo?.link ?? '',
     });
+    if (error) throw error;
+  }
+
+  async setFineSound(sound: FineSound): Promise<void> {
+    const { error } = await this.db.rpc('set_fine_sound', { p_sound: sound });
     if (error) throw error;
   }
 

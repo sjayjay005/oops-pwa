@@ -1,3 +1,4 @@
+<app-offline-banner />
 <div class="shell" [class.with-nav]="showNav()">
   <router-outlet />
 </div>
@@ -13,6 +14,9 @@
     <a routerLink="/tab" routerLinkActive="on">
       <span class="ico" aria-hidden="true">R</span>Tab
     </a>
+    <a class="primary" routerLink="/issue" routerLinkActive="on">
+      <span class="ico" aria-hidden="true">+</span>Fine
+    </a>
     <a routerLink="/disputes" routerLinkActive="on">
       <span class="ico" aria-hidden="true">!</span>Disputes
     </a>
@@ -26,9 +30,6 @@
     </a>
     <a routerLink="/profile" routerLinkActive="on">
       <span class="ico" aria-hidden="true">☻</span>You
-    </a>
-    <a class="primary" routerLink="/issue" routerLinkActive="on">
-      <span class="ico" aria-hidden="true">+</span>Fine
     </a>
   </nav>
 }
