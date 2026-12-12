@@ -513,6 +513,48 @@ present because the throw became a rejected promise.
 
 ---
 
+## 9a. Controls carry a class. Always.
+
+**Every control must be reached by a rule.** A `<button>` or `<input>` that no
+selector matches renders as the browser's own grey box, which on a dark theme
+reads as a white rectangle somebody forgot about. Shipped three times here: the
+house-style number boxes, the invite-link buttons, and a report form whose
+background token did not exist.
+
+A rule can reach it by its own class or by an ancestor — `.add button` and
+`.ft button` style plenty of class-less buttons perfectly well. **The trap is a
+new container**: put a button inside a new `<fieldset>` or `<div>` and nothing
+reaches it. Either give it a class, or add a rule for the new container.
+
+The shapes the app uses:
+
+| Shape | Looks like | Tokens |
+|---|---|---|
+| Primary action | solid accent block | `background: var(--acc); color: var(--on); border: 0` |
+| Secondary | outlined, transparent | `background: none; color: var(--ink); border: 1.5px solid var(--line)` |
+| Destructive | solid hot | `background: var(--hot); color: #fff; border: 0` |
+| Disabled, any shape | flat and obviously dead | `background: var(--line); color: var(--mut); cursor: default` |
+
+All of them: `min-height` at least 44px, `font-family: var(--font-display)`,
+and a `:focus-visible` outline in `var(--hot)`.
+
+Two rules that follow from it:
+
+- **Never use a class that is not defined in that component.** `.ghost` exists
+  in `fine-detail.ts` and nowhere else; writing `class="ghost"` on the team
+  screen silently produces an unstyled button. Component styles are scoped, so
+  a class from another file reaches nothing.
+- **Never use a token that is not defined.** `var(--panel)` was used by two
+  components and defined in no stylesheet, so both drew a transparent
+  background over whatever was behind them. If a token is new, define it in
+  `styles.css` first.
+
+The check before committing any screen: open it, and look for a control that
+looks like it belongs to a different website. If a control sits in a container
+you just introduced, assume nothing styles it until you have written the rule.
+
+---
+
 ## 10. No comments
 
 **Code says what it does. Names say what it means. Tests say what it must do.**
