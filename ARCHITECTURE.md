@@ -513,7 +513,7 @@ present because the throw became a rejected promise.
 
 ---
 
-## 9a. Controls carry a class. Always.
+## 9a. Every control must be reached by a style rule
 
 **Every control must be reached by a rule.** A `<button>` or `<input>` that no
 selector matches renders as the browser's own grey box, which on a dark theme
