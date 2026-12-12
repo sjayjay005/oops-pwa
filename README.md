@@ -4,6 +4,12 @@ Team fines, seconded by your mates. A progressive web app where anyone on a team
 
 Open source under the MIT licence. Built to run on free tiers.
 
+## Architecture
+
+Code layout, layer boundaries and naming are defined in
+[ARCHITECTURE.md](./ARCHITECTURE.md). [CLAUDE.md](./CLAUDE.md) is the short
+form that AI agents load automatically. Read the first before adding code.
+
 ## Stack
 
 | Part | Tool |
