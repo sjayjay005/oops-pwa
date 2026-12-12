@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    # Angular pins the TypeScript range it supports (22.x: >=6.0 <6.1) and
+    # moves its own major versions with `ng update`, which runs migrations.
+    # A bare version bump of either breaks the build, so both are held back
+    # here and done by hand alongside an Angular upgrade.
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: '@angular/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@angular-eslint/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: angular-eslint
+        update-types: ['version-update:semver-major']
+    groups:
+      angular:
+        patterns: ['@angular/*', '@angular-eslint/*', 'angular-eslint', 'typescript']
+      tooling:
+        dependency-type: development
+        exclude-patterns: ['@angular/*', '@angular-eslint/*', 'angular-eslint', 'typescript']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']

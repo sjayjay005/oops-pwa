@@ -52,3 +52,7 @@ Thumbs.db
 /supabase/.branches
 /supabase/.temp
 /supabase/config.toml.bak
+
+# Playwright
+/test-results
+/playwright-report
