@@ -1,0 +1,51 @@
+name: Send push notifications
+
+# The database writes notifications to an outbox; send-push drains it. Nothing
+# calls that on its own, so this does.
+#
+# Five minutes is GitHub's floor for a schedule, and its queue runs late under
+# load, so a notification can be a few minutes behind the fine that caused it.
+# That is acceptable for "you have been fined" and would not be for a one-time
+# code. If it ever needs to be prompt, this moves to pg_cron with pg_net, which
+# can run every minute from inside the database.
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A late run must not stack on one still going: two drains at once would send
+# some notifications twice.
+concurrency:
+  group: send-push
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Drain the outbox
+        env:
+          FUNCTIONS_URL: ${{ secrets.SUPABASE_FUNCTIONS_URL }}
+          CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
+        run: |
+          if [ -z "$FUNCTIONS_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::SUPABASE_FUNCTIONS_URL or PUSH_CRON_SECRET is not set in repository secrets."
+            exit 1
+          fi
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -H 'Content-Type: application/json' \
+            "$FUNCTIONS_URL/send-push" -d '{}')
+          echo "HTTP $code"
+          cat /tmp/out.json
+          echo
+          # A 401 here means the secret no longer matches, which is worth
+          # failing loudly for: silently sending nothing looks like no fines.
+          if [ "$code" != "200" ]; then
+            echo "::error::send-push returned $code"
+            exit 1
+          fi

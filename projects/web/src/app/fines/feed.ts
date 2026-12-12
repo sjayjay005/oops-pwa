@@ -153,8 +153,10 @@ import { FormsModule } from '@angular/forms';
     .s-buried, .s-withdrawn, .s-overturned { color: var(--mut); opacity: 0.6; }
     .s-disputed { color: var(--hot); }
     .s-paid, .s-payment_pending { color: var(--acc); }
-    .who { margin: 10px 0 0; font-size: 16px; font-weight: 600; }
-    .reason { margin: 4px 0 0; font-size: 15px; color: var(--mut); }
+    .who { margin: 10px 0 0; font-size: 14px; color: var(--mut); }
+    /* Scanning the feed means reading reasons, not amounts. */
+    .reason { margin: 6px 0 0; font: 600 clamp(16px, 4.4vw, 18px)/1.4 var(--font-body);
+      color: var(--ink); text-wrap: pretty; }
     .meta { margin: 8px 0 0; font-size: 13px; color: var(--mut); }
 
     .facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px;

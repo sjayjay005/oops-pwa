@@ -216,8 +216,11 @@ import { SoundService } from '../core/sound.service';
     .amount { margin: 6px 0 0; font-size: 20px; font-weight: 600;
       font-variant-numeric: tabular-nums; }
     .split { margin-left: 8px; font-size: 14px; font-weight: 500; color: var(--mut); }
-    .reason { margin: 0; padding: 16px; border-left: 3px solid var(--line);
-      font-size: 17px; line-height: 1.5; }
+    /* The reason is what the fine is about. The type and amount name it, but
+       this is the sentence people read, so it carries the weight. */
+    .reason { margin: 0; padding: 16px 18px; border-left: 4px solid var(--acc);
+      font: 600 clamp(19px, 5.6vw, 26px)/1.35 var(--font-body);
+      letter-spacing: -0.01em; text-wrap: pretty; }
     .facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px;
       align-items: baseline; }
     dt { font: 600 12px/1.4 var(--font-display); letter-spacing: 0.08em;
