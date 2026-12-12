@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { SupabaseService } from './core/supabase.service';
 import { PushService } from './core/push.service';
+import { UpdateService } from './core/update.service';
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
@@ -15,18 +16,25 @@ export class App {
   private readonly router = inject(Router);
   private readonly supabase = inject(SupabaseService);
   private readonly push = inject(PushService);
+  private readonly updates = inject(UpdateService);
 
   readonly showNav = signal(false);
   /** Team is an admin's screen, so only an admin is offered the way in. */
   readonly isAdmin = signal(false);
 
   constructor() {
+    this.updates.start();
     void this.check(this.router.url);
     // A notification names a fine; tapping it should land there, not on Home.
     this.push.listenForTaps((url) => void this.router.navigateByUrl(url));
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe((e) => void this.check(e.urlAfterRedirects));
+      .subscribe((e) => {
+        // A waiting update is taken here rather than mid-screen: the view is
+        // changing anyway, so nothing half-typed is thrown away.
+        void this.updates.applyIfReady();
+        void this.check(e.urlAfterRedirects);
+      });
   }
 
   /**
