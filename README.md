@@ -89,7 +89,7 @@ The app is live and most of it is built: phone sign-in, teams, issuing and
 seconding, the tab, disputes, the meeting, themes and seasons, comments with
 GIFs, mug shots, photo and video proof, stats, EFT payment and the pot ledger.
 
-Nothing has yet been used by a signed-in person. See [docs/PLAN.md](docs/PLAN.md)
+Nothing has yet been used by a signed-in person. See [the plan](https://github.com/sjayjay005/oops-pwa/wiki/Plan)
 for what is built, what is missing, what order it goes in, and the open
 questions that need answering by a person rather than by code.
 
