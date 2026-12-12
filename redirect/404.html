@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oops has moved</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://oopsfines.pages.dev/">
+<!-- A meta refresh as well as the script, so the move works with JavaScript
+     off and for anything that reads the markup rather than running it. -->
+<meta http-equiv="refresh" content="0; url=https://oopsfines.pages.dev/">
+<style>
+  :root { color-scheme: dark light; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center;
+    background: #000; color: #fff; font: 400 16px/1.5 system-ui, sans-serif;
+    padding: 24px; text-align: center; }
+  a { color: #fff; }
+  p { max-width: 34ch; }
+  .go { display: inline-block; margin-top: 18px; padding: 14px 20px;
+    background: #fff; color: #000; text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+  <main>
+    <h1>Oops moved</h1>
+    <p>It now lives at <a href="https://oopsfines.pages.dev/">oopsfines.pages.dev</a>.
+       Taking you there.</p>
+    <a class="go" href="https://oopsfines.pages.dev/">Go to Oops</a>
+  </main>
+  <script>
+    // An installed copy of the old app has a service worker that would keep
+    // serving its cache instead of this page. Unregister it and drop the
+    // caches, or the move never reaches anyone who installed it.
+    (async () => {
+      try {
+        const regs = await navigator.serviceWorker?.getRegistrations?.() ?? [];
+        await Promise.all(regs.map((r) => r.unregister()));
+        const keys = await caches?.keys?.() ?? [];
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      } catch {
+        // Nothing to clean up, or the browser will not allow it. Go anyway.
+      }
+      location.replace('https://oopsfines.pages.dev/');
+    })();
+  </script>
+</body>
+</html>

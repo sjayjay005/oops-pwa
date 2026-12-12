@@ -1,0 +1,34 @@
+name: Tests
+
+# deploy.yml used to run these on the way to GitHub Pages. That workflow is a
+# redirect now, and Cloudflare builds the app, so without this nothing would
+# run the suite on a pull request -- including the two guards over
+# supabase/migrations, which exist because their faults shipped once already.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --watch=false
+      # Built here as well: a type error that the tests happen not to reach
+      # would otherwise only surface in Cloudflare's build, after merge.
+      - run: npx ng build web --base-href /
