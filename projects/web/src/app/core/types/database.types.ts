@@ -408,6 +408,8 @@ export type Database = {
         Row: {
           fine_id: string
           member_id: string
+          paid_claim_path: string | null
+          paid_claimed_at: string | null
           share_cents: number
           state: Database["public"]["Enums"]["fine_state"]
         }
@@ -415,12 +417,16 @@ export type Database = {
         Insert: {
           fine_id: string
           member_id: string
+          paid_claim_path?: string | null
+          paid_claimed_at?: string | null
           share_cents: number
           state?: Database["public"]["Enums"]["fine_state"]
         }
         Update: {
           fine_id?: string
           member_id?: string
+          paid_claim_path?: string | null
+          paid_claimed_at?: string | null
           share_cents?: number
           state?: Database["public"]["Enums"]["fine_state"]
         }
@@ -941,7 +947,9 @@ export type Database = {
           max_share_percent: number | null
           monthly_cap_cents: number
           name: string
+          pay_link: string | null
           pay_reference_prefix: string | null
+          payshap_proxy: string | null
           per_target_weekly_limit: number | null
           rulebook: string | null
           season_auto: boolean
@@ -970,7 +978,9 @@ export type Database = {
           max_share_percent?: number | null
           monthly_cap_cents?: number
           name: string
+          pay_link?: string | null
           pay_reference_prefix?: string | null
+          payshap_proxy?: string | null
           per_target_weekly_limit?: number | null
           rulebook?: string | null
           season_auto?: boolean
@@ -998,7 +1008,9 @@ export type Database = {
           max_share_percent?: number | null
           monthly_cap_cents?: number
           name?: string
+          pay_link?: string | null
           pay_reference_prefix?: string | null
+          payshap_proxy?: string | null
           per_target_weekly_limit?: number | null
           rulebook?: string | null
           season_auto?: boolean
@@ -1098,6 +1110,11 @@ export type Database = {
       cancel_meeting: { Args: { p_meeting_id: string }; Returns: undefined }
       cast_dispute_vote: {
         Args: { p_fine_id: string; p_uphold: boolean }
+        Returns: undefined
+      }
+      claim_my_payment: { Args: { p_path: string }; Returns: number }
+      claim_share_paid: {
+        Args: { p_fine_id: string; p_path: string }
         Returns: undefined
       }
       close_expired_disputes: {
@@ -1253,6 +1270,10 @@ export type Database = {
       }
       set_mug_shot: { Args: { p_path: string }; Returns: undefined }
       set_my_paused: { Args: { p_paused: boolean }; Returns: undefined }
+      set_pay_link: {
+        Args: { p_proxy: string; p_url: string }
+        Returns: undefined
+      }
       set_rulebook: { Args: { p_text: string }; Returns: undefined }
       set_share_paid: {
         Args: { p_fine_id: string; p_member_id: string; p_paid: boolean }

@@ -7,6 +7,7 @@ import { SoundService } from '../core/sound.service';
 import { ShareService } from '../core/share.service';
 import { Meeting, THEMES, Team, TeamService, Theme } from '../core/team.service';
 import { HouseStyle, houseStyleOf, presetFor } from '../core/house-style';
+import { payLinkError } from '../core/pay-link';
 import { SupabaseService } from '../core/supabase.service';
 import { PhoneField } from '../core/phone-field';
 import { DEFAULT_COUNTRY, isValidPhone, toE164, shareLabelFor } from '../core/phone';
@@ -365,6 +366,8 @@ export class TeamScreen {
   readonly newDial = signal(DEFAULT_COUNTRY.code);
   readonly newPhone = signal('');
   teamName = '';
+  payLink = '';
+  payShap = '';
   windowHours = 48;
   discreetPush = false;
   weeklyLimit: number | null = 2;
@@ -375,6 +378,10 @@ export class TeamScreen {
   }
 
   protected readonly joinLabel = signal('Share the link');
+
+  protected payLinkProblem(): string | null {
+    return payLinkError(this.payLink);
+  }
 
   protected joinLink(): string {
     return `${location.origin}/join/${this.team()?.join_code ?? ''}`;
@@ -439,17 +446,23 @@ export class TeamScreen {
   private fillSettings(team: Team | null): void {
     if (!team) return;
     this.teamName = team.name;
-    this.bankName = team.bank_name ?? '';
-    this.accountName = team.account_name ?? '';
-    this.accountNumber = team.account_number ?? '';
-    this.branchCode = team.branch_code ?? '';
-    this.refPrefix = team.pay_reference_prefix ?? '';
     this.rulebook = team.rulebook ?? '';
     this.windowHours = team.second_window_hours;
     this.discreetPush = team.discreet_push ?? false;
     this.weeklyLimit = team.per_target_weekly_limit;
     this.sharePercent = team.max_share_percent;
     this.themeChoice.set(team.theme);
+    this.fillBanking(team);
+  }
+
+  private fillBanking(team: Team): void {
+    this.bankName = team.bank_name ?? '';
+    this.accountName = team.account_name ?? '';
+    this.accountNumber = team.account_number ?? '';
+    this.branchCode = team.branch_code ?? '';
+    this.refPrefix = team.pay_reference_prefix ?? '';
+    this.payLink = team.pay_link ?? '';
+    this.payShap = team.payshap_proxy ?? '';
   }
 
   private async load(): Promise<void> {
@@ -484,6 +497,7 @@ export class TeamScreen {
         accountNumber: this.accountNumber, branchCode: this.branchCode,
         referencePrefix: this.refPrefix,
       });
+      await this.teams.setPayLink(this.payLink.trim(), this.payShap.trim());
       this.team.set(await this.teams.team());
       this.message.set('Banking saved.');
     });
