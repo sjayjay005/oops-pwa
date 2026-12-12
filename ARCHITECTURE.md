@@ -3,7 +3,7 @@
 **Read this before writing any code in this repository.** It is written for AI
 agents and for people, and it is binding on both. Where it conflicts with what
 you see in existing code, this document wins and the existing code is wrong —
-see [Migration status](#8-migration-status) for what that means in practice.
+see [Migration status](#9-migration-status) for what that means in practice.
 
 ---
 
@@ -53,12 +53,15 @@ the wrong thing:
 
 ## 2. The layers
 
-Everything shared lives under `libs/`. Five layers, and the dependency
+Everything shared lives under `libs/`. Six layers, and the dependency
 direction is one-way.
 
 ```
 libs/
   types/             shapes only. No logic, no Angular, no imports.
+  infrastructure/    cross-cutting plumbing: JWT, logging, interceptors,
+                     config, storage. Everything leans on it; it leans
+                     on nothing but types.
   data-access/       HTTP calls. Nothing else.
   ui-core/           buttons, inputs, theme. The design system.
   ui-feature/        dumb components. Props in, events out.
@@ -76,10 +79,11 @@ bff/
 | Layer | May import | May **never** import |
 |---|---|---|
 | `types` | nothing | anything at all |
-| `data-access` | `types` | any `ui-*`, `implementations` |
-| `ui-core` | `types` | `data-access`, `ui-feature`, `implementations` |
-| `ui-feature` | `types`, `ui-core` | `data-access`, `implementations` |
-| `implementations` | `types`, `data-access`, `ui-core`, `ui-feature` | — |
+| `infrastructure` | `types` | `data-access`, any `ui-*`, `implementations` |
+| `data-access` | `types`, `infrastructure` | any `ui-*`, `implementations` |
+| `ui-core` | `types` | `infrastructure`, `data-access`, `ui-feature`, `implementations` |
+| `ui-feature` | `types`, `ui-core` | `infrastructure`, `data-access`, `implementations` |
+| `implementations` | `types`, `infrastructure`, `data-access`, `ui-core`, `ui-feature` | — |
 | app / routes | `implementations`, `types` | `data-access` directly |
 
 The rule that matters most, stated plainly: **no `ui-*` layer may import
@@ -87,12 +91,20 @@ The rule that matters most, stated plainly: **no `ui-*` layer may import
 find yourself wanting an HTTP call inside `ui-feature`, the component needs an
 input instead, and the call belongs one layer up.
 
+The same applies to `infrastructure`, and it surprises people: **a dumb
+component may not inject the logger either.** Not the logger, not the auth
+service, not storage. The moment a `ui-*` component injects anything, rule 5 of
+[Dumb components](#4-dumb-components) breaks — its spec needs a provider, and
+the layer stops being free to test. A dumb component that wants something
+recorded emits an output and lets `implementations` record it.
+
 ### Path aliases
 
 ```jsonc
 // tsconfig.json → compilerOptions
 "paths": {
   "@oops/types":           ["libs/types/src/index.ts"],
+  "@oops/infrastructure":  ["libs/infrastructure/src/index.ts"],
   "@oops/data-access":     ["libs/data-access/src/index.ts"],
   "@oops/ui-core":         ["libs/ui-core/src/index.ts"],
   "@oops/ui-feature":      ["libs/ui-feature/src/index.ts"],
@@ -133,7 +145,8 @@ adding one is part of adopting this document:
       'error', { type: 'element', prefix: 'oops-ui', style: 'kebab-case' },
     ],
     'no-restricted-imports': [
-      'error', { patterns: ['@oops/data-access', '@oops/implementations'] },
+      'error',
+      { patterns: ['@oops/infrastructure', '@oops/data-access', '@oops/implementations'] },
     ],
   },
 },
@@ -159,7 +172,7 @@ A component in `ui-core` or `ui-feature` obeys all five:
 1. **Inputs in, outputs out.** `input()`, `input.required()`, `model()`,
    `output()`. Nothing else enters.
 2. **No injected services** beyond pure Angular ones. No `HttpClient`, no
-   `SupabaseService`, no router, no store.
+   `SupabaseService`, no router, no store — and no `Logger` either.
 3. **No navigation.** It emits `selected`; the caller decides that means a
    route change.
 4. **No `async`/`await`.** It does not wait for anything, because it does not
@@ -248,7 +261,106 @@ Rules:
 
 ---
 
-## 6. Implementations: the orchestration
+## 6. Infrastructure: the plumbing
+
+Cross-cutting machinery that every layer leans on and no layer owns. JWT and
+the session, logging, HTTP interceptors, configuration tokens, storage, and the
+normalised error shape.
+
+It sits just above `types` and depends on nothing else, which is what makes it
+safe for everything above to use. **`ui-core` and `ui-feature` are the
+exception and may not touch it** — see §2.
+
+```
+libs/infrastructure/
+  auth/      token storage, claim decoding, expiry, the auth interceptor
+  logging/   the Logger, levels, correlation ids, redaction
+  http/      interceptors: auth header, correlation id, retry, error shaping
+  config/    injection tokens for environment values (DATA_ACCESS_URL lives here)
+  storage/   a localStorage wrapper that cannot throw
+  errors/    AppError, and the mapping from a transport failure to one
+```
+
+### JWT and the session
+
+One place decodes a token, and one place decides whether it is still good.
+Nothing else parses a JWT — not a guard, not a component, not `data-access`.
+
+```ts
+// libs/infrastructure/auth/token.ts
+export function claimsOf(jwt: string): Claims | null { /* decode, never verify */ }
+export function isExpired(claims: Claims, skewSeconds = 30): boolean { /* ... */ }
+```
+
+**Decoding is not verifying.** The browser can read a token's claims to decide
+whether to bother sending it; it cannot establish that the token is genuine.
+Only the server does that. Never gate anything that matters on a client-side
+claim — a claim says what the holder *wants* to be true. Authorisation lives in
+row-level security and in the BFF, and a client-side check is a convenience for
+the user interface, nothing more.
+
+The auth interceptor attaches the token. No `data-access` method sets an
+`Authorization` header by hand.
+
+### Logging
+
+```ts
+// libs/infrastructure/logging/logger.ts
+@Injectable({ providedIn: 'root' })
+export class Logger {
+  debug(msg: string, ctx?: LogContext): void { /* ... */ }
+  info(msg: string, ctx?: LogContext): void { /* ... */ }
+  warn(msg: string, ctx?: LogContext): void { /* ... */ }
+  error(msg: string, ctx?: LogContext): void { /* ... */ }
+}
+```
+
+**The logger redacts before it emits, and that is not optional here.** This app
+handles phone numbers, which are personal information under POPIA and the
+GDPR, and it holds who fined whom — which is exactly the material the fair-play
+rules exist to keep from spreading. A log line is a place that data leaks to
+without anyone deciding it should.
+
+So, never logged, in any form, at any level:
+
+- phone numbers, whole or partial
+- JWTs, API keys, the service role key, hook secrets, VAPID private keys
+- push endpoints (they identify a device)
+- fine reasons and comment bodies (free text, written by people, about people)
+- bank details
+
+Redaction belongs **inside** the logger, not at each call site: a rule applied
+by the caller is a rule that gets forgotten at 2am. Pass an id where you are
+tempted to pass a person, and give every request a correlation id so a trail
+can be followed without naming anyone.
+
+### Storage
+
+A wrapper, because every raw `localStorage` access is three bugs waiting:
+private browsing throws, blocked site data throws, and a quota failure throws
+on write. There is already a hand-rolled version of this in
+`projects/web/src/app/core/install.service.ts` — that try/catch pattern is
+correct, and it is exactly the kind of thing that should exist once rather than
+in every service that needs a key.
+
+### Config
+
+`DATA_ACCESS_URL` from §5 is declared here, as an `InjectionToken` provided at
+bootstrap from the environment. The same goes for anything else environmental.
+A layer that reads `environment.ts` directly has hard-coded its environment;
+inject a token instead.
+
+### The BFF has its own
+
+`libs/infrastructure` runs in a browser. The BFF runs somewhere else, and
+server-side JWT **verification** (signature, issuer, audience, expiry against
+real keys) is a different job from the browser's decoding. Keep them apart:
+shared *shapes* — claim types, the log record's fields — belong in
+`@oops/types`; the implementations do not cross the runtime boundary.
+
+---
+
+## 7. Implementations: the orchestration
 
 The only layer allowed to know both halves. It injects `data-access`, holds
 state, maps wire shapes to what the screen needs, handles errors, and composes
@@ -275,7 +387,7 @@ Routes point here. Routes never point at `ui-feature`.
 
 ---
 
-## 7. The BFF
+## 8. The BFF
 
 Four layers, same one-way rule: `api → services → integration`, with `server`
 wiring them together.
@@ -310,7 +422,7 @@ rule for this project and it does not bend.
 
 ---
 
-## 8. Migration status
+## 9. Migration status
 
 **Be honest about where this repo actually is.** As of this document:
 
@@ -320,6 +432,7 @@ rule for this project and it does not bend.
 | Components with `templateUrl` | 1 |
 | `.scss` files | **0** — the project is on plain CSS |
 | `libs/` directory | does not exist |
+| `infrastructure` equivalents | none as a layer. No `Logger` class and no redaction anywhere; **17** raw `console.*` calls in `supabase/functions` (app code has none); **8** direct `localStorage` accesses across 3 services, each with its own try/catch |
 | `bff/` directory | does not exist; the backend is Supabase Edge Functions |
 | ESLint config | none, so **nothing here is currently enforced** |
 
@@ -335,14 +448,14 @@ So this document describes the target, not the present. The stance:
   features have never been exercised end to end by a second person.
 
 Adopting this fully is roughly: add the ESLint config and schematic defaults,
-create `libs/` with the five barrels and path aliases, then migrate screens as
+create `libs/` with the six barrels and path aliases, then migrate screens as
 they come up. The BFF is a larger decision — the app currently talks to
 Supabase directly from the browser, protected by row-level security, and
 introducing a BFF means deciding what moves behind it.
 
 ---
 
-## 9. Checklist before you call it done
+## 10. Checklist before you call it done
 
 - [ ] Four files per component: `.ts`, `.html`, `.scss`, `.spec.ts`
 - [ ] Styles are SCSS and use `ui-core` tokens — no hard-coded colours
@@ -350,6 +463,10 @@ introducing a BFF means deciding what moves behind it.
 - [ ] `ChangeDetectionStrategy.OnPush`
 - [ ] Nothing in `ui-core` or `ui-feature` injects a service or awaits anything
 - [ ] `data-access` exposes parameters, never URLs; base URL injected
+- [ ] Nothing logged that could name a person: no phone numbers, tokens,
+      fine reasons or comment bodies
+- [ ] JWTs decoded only in `infrastructure/auth`, and never trusted for
+      authorisation
 - [ ] Imports cross boundaries through `@oops/*`, never relative paths
 - [ ] The spec fails when the behaviour is broken — verify by breaking it
 

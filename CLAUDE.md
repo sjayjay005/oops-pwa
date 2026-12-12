@@ -1,8 +1,8 @@
 # Oops — working agreement
 
 **[ARCHITECTURE.md](./ARCHITECTURE.md) is binding. Read it before writing code.**
-It defines the layer structure (`libs/types`, `data-access`, `ui-core`,
-`ui-feature`, `implementations`, and the `bff/`), the `oops-ui-` /
+It defines the layer structure (`libs/types`, `infrastructure`, `data-access`,
+`ui-core`, `ui-feature`, `implementations`, and the `bff/`), the `oops-ui-` /
 `oops-implementations-` selector prefixes, and the four-file rule.
 
 The short version, so there is no excuse for getting it wrong:
@@ -13,6 +13,9 @@ The short version, so there is no excuse for getting it wrong:
   They inject no services, await nothing, and navigate nowhere.
 - **`data-access` holds calls and only calls.** The base URL never leaves that
   layer; callers pass parameters, never URLs.
+- **`infrastructure` holds the plumbing** — JWT, logging, interceptors,
+  config, storage. The logger **redacts**: no phone numbers, tokens, fine
+  reasons or comment bodies reach a log line, ever.
 - **`implementations` orchestrates.** It is the only layer that knows both
   where data comes from and what the screen looks like. Routes point here.
 
