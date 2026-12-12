@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "packageManager": "npm",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.mutation.config.mts"
+  },
+  "reporters": [
+    "html",
+    "clear-text",
+    "progress"
+  ],
+  "htmlReporter": {
+    "fileName": "reports/mutation/index.html"
+  },
+  "coverageAnalysis": "perTest",
+  "timeoutMS": 20000,
+  "concurrency": 4,
+  "mutate": [
+    "projects/web/src/app/core/phone.ts",
+    "projects/web/src/app/core/buckets.ts",
+    "projects/web/src/app/core/team.service.ts:141-166",
+    "projects/web/src/app/core/fines.service.ts:66-124"
+  ],
+  "thresholds": {
+    "high": 85,
+    "low": 70,
+    "break": 70
+  },
+  "tempDirName": ".stryker-tmp",
+  "disableTypeChecks": true
+}

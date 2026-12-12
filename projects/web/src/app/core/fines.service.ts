@@ -63,7 +63,7 @@ const FINE_SELECT = `
  * real response off error.context. Without unwrapping it, a function that
  * carefully explains itself is reduced to a status code nobody can act on.
  */
-function gifsFrom(payload: unknown): Gif[] {
+export function gifsFrom(payload: unknown): Gif[] {
   if (typeof payload !== 'object' || payload === null || !('gifs' in payload)) return [];
   const gifs: unknown = payload.gifs;
   return Array.isArray(gifs) ? gifs.filter(isGif) : [];

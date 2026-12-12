@@ -56,3 +56,7 @@ Thumbs.db
 # Playwright
 /test-results
 /playwright-report
+
+# mutation testing
+.stryker-tmp/
+reports/

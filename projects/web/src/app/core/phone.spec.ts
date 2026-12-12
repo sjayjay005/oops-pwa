@@ -1,4 +1,15 @@
-import { formatE164, isValidPhone, nationalDigits, phoneError, toE164 } from './phone';
+import {
+  COUNTRIES,
+  DEFAULT_COUNTRY,
+  countryFor,
+  formatE164,
+  isValidPhone,
+  nationalDigits,
+  phoneError,
+  shareLabelFor,
+  toE164,
+  toE164Display,
+} from './phone';
 
 describe('nationalDigits', () => {
   it('drops the trunk zero people actually type', () => {
@@ -74,5 +85,94 @@ describe('formatE164', () => {
 
   it('hands back anything it does not recognise unchanged', () => {
     expect(formatE164('+999123')).toBe('+999123');
+  });
+});
+
+describe('countryFor', () => {
+  it('finds a country by its dialling code', () => {
+    expect(countryFor('+264').name).toBe('Namibia');
+    expect(countryFor('+27').name).toBe('South Africa');
+  });
+
+  it('falls back to South Africa rather than returning nothing', () => {
+    expect(countryFor('+999')).toBe(DEFAULT_COUNTRY);
+    expect(countryFor('')).toBe(DEFAULT_COUNTRY);
+  });
+
+  it('does not match on a prefix of a longer code', () => {
+    // +26 is not a country; +264 and +267 are. A startsWith match would
+    // wrongly return one of them.
+    expect(countryFor('+26')).toBe(DEFAULT_COUNTRY);
+  });
+
+  it('every listed country is findable by its own code', () => {
+    for (const c of COUNTRIES) {
+      expect(countryFor(c.code).code).toBe(c.code);
+    }
+  });
+});
+
+describe('shareLabelFor', () => {
+  it('names the two outcomes that are not the resting state', () => {
+    expect(shareLabelFor('copied')).toBe('Link copied');
+    expect(shareLabelFor('failed')).toBe('Could not share');
+  });
+
+  it('returns to the caller’s own idle label', () => {
+    expect(shareLabelFor('shared')).toBe('Share this one');
+    expect(shareLabelFor('shared', 'Invite the team')).toBe('Invite the team');
+    expect(shareLabelFor('', 'Invite the team')).toBe('Invite the team');
+  });
+
+  it('does not treat an unknown outcome as a failure', () => {
+    expect(shareLabelFor('dismissed')).not.toBe('Could not share');
+  });
+});
+
+describe('toE164Display', () => {
+  it('adds the plus that auth.users stores without', () => {
+    expect(toE164Display('27615142711')).toBe('+27615142711');
+  });
+
+  it('leaves a number that already has one alone', () => {
+    expect(toE164Display('+27615142711')).toBe('+27615142711');
+  });
+
+  it('has nothing to show for nothing', () => {
+    expect(toE164Display(null)).toBeNull();
+    expect(toE164Display(undefined)).toBeNull();
+    expect(toE164Display('')).toBeNull();
+  });
+});
+
+describe('the country table itself', () => {
+  it('every country accepts its own sample number', () => {
+    // The samples are what people are shown in the input. If a country's nsn
+    // lengths are wrong, its own example stops validating -- which is exactly
+    // the typo nobody notices until someone in that country cannot sign in.
+    for (const c of COUNTRIES) {
+      expect(phoneError(c.code, c.sample), `${c.name} (${c.code})`).toBeNull();
+    }
+  });
+
+  it('every sample round-trips to E.164 and back to a readable number', () => {
+    for (const c of COUNTRIES) {
+      const e164 = toE164(c.code, c.sample);
+      expect(e164.startsWith(c.code), `${c.name} keeps its dialling code`).toBe(true);
+      expect(c.nsn).toContain(e164.slice(c.code.length).length);
+      expect(formatE164(e164)).toContain(c.code);
+    }
+  });
+
+  it('has no duplicate dialling codes, which would shadow a country', () => {
+    const codes = COUNTRIES.map((c) => c.code);
+    expect(new Set(codes).size).toBe(codes.length);
+  });
+
+  it('gives every country at least one usable length', () => {
+    for (const c of COUNTRIES) {
+      expect(c.nsn.length, `${c.name} has lengths`).toBeGreaterThan(0);
+      for (const n of c.nsn) expect(n).toBeGreaterThan(4);
+    }
   });
 });
