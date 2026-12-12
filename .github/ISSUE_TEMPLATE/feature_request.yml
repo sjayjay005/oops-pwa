@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest something Oops should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard or missing today, and for whom.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like to happen.
+    validations:
+      required: true
+  - type: checkboxes
+    id: fair
+    attributes:
+      label: Fair play
+      options:
+        - label: This does not make it easier to single someone out (see the fair-play rules in docs/requirements.md)
+          required: true
