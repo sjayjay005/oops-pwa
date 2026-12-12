@@ -32,6 +32,8 @@ npm run build
 
 Pull requests also run the `migrations` job in `.github/workflows/ci.yml`, which applies every file in `supabase/migrations` to an empty local database. To do the same on your machine (needs Docker): `npx supabase db start && npx supabase db reset --no-seed`.
 
+Browser tests live in `e2e/` and run with `npm run e2e` (Playwright, phone-sized Chromium; first run `npx playwright install chromium`). They cover the signed-out paths and block every call to the backend.
+
 ## Layout
 
 ```
