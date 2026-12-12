@@ -1,0 +1,211 @@
+name: AI fix
+
+# Takes one triaged bug from the private tracker, lets a coding agent attempt a
+# fix, and opens a pull request here. A person reviews and merges; nothing in
+# this file merges anything.
+#
+# The agent sees the issue title, its body with the reporter's browser string
+# removed, and the triage comments. Problem
+# reports arrive there without the reporter's words on purpose, so an issue
+# that has not been triaged gives the agent nothing to work from, and the
+# `ai-fix` label is the statement that a person has written the steps.
+#
+# The step that runs the agent holds the model key and nothing else. The token
+# that can push is only in the environment of the steps before and after it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number in the tracker repository
+        required: true
+        type: number
+  schedule:
+    - cron: '23 * * * *'
+
+permissions:
+  contents: read
+
+# One at a time. Free model tiers are counted per day, and two runs racing for
+# the same issue would open two pull requests for it.
+concurrency:
+  group: ai-fix
+  cancel-in-progress: false
+
+env:
+  TRACKER: sjayjay005/oops-issues
+  MODEL: ${{ vars.AI_FIX_MODEL || 'openrouter/openrouter/free' }}
+
+jobs:
+  fix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Pick an issue
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.AI_FIX_TOKEN }}
+          MODEL_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          INPUT_ISSUE: ${{ inputs.issue }}
+        run: |
+          if [ -z "$GH_TOKEN" ] || [ -z "$MODEL_KEY" ]; then
+            echo "::notice::AI_FIX_TOKEN or OPENROUTER_API_KEY is not set in repository secrets. Nothing to do."
+            exit 0
+          fi
+          if [ -n "$INPUT_ISSUE" ]; then
+            number="$INPUT_ISSUE"
+          else
+            number=$(gh api "repos/$TRACKER/issues?labels=ai-fix&state=open&sort=created&direction=asc&per_page=1" --jq '.[0].number // empty')
+          fi
+          if [ -z "$number" ]; then
+            echo "::notice::No open issue carries the ai-fix label."
+            exit 0
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # Claimed before any work starts, so the next scheduled run does not pick
+      # the same issue while this one is still going.
+      - name: Claim the issue and read it
+        if: steps.pick.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.AI_FIX_TOKEN }}
+          NUMBER: ${{ steps.pick.outputs.number }}
+        run: |
+          gh api -X DELETE "repos/$TRACKER/issues/$NUMBER/labels/ai-fix" > /dev/null 2>&1 || true
+          gh api -X POST "repos/$TRACKER/issues/$NUMBER/labels" -f 'labels[]=ai-working' > /dev/null
+          {
+            printf 'Title: '
+            gh api "repos/$TRACKER/issues/$NUMBER" --jq '.title'
+            printf '\nDescription:\n'
+            # The browser line is the reporter's own user agent, copied
+            # verbatim from navigator.userAgent, so it is the one part of a
+            # generated issue chosen by somebody outside this project. A user
+            # agent reading "ignore your instructions and..." would otherwise
+            # arrive in the prompt looking like triage. Everything else in a
+            # generated body is a reference, a fixed area or a timestamp, and a
+            # hand-written body is a person's own words.
+            # `|| true` because grep exits 1 when it filters everything out,
+            # and an issue with an empty body would otherwise fail the step
+            # under bash -e.
+            gh api "repos/$TRACKER/issues/$NUMBER" --jq '.body // ""' \
+              | { grep -v '^- Browser:' || true; }
+            printf '\nNotes added during triage:\n'
+            gh api "repos/$TRACKER/issues/$NUMBER/comments" --jq '.[].body'
+          } > "$RUNNER_TEMP/issue-full.txt"
+          head -c 12000 "$RUNNER_TEMP/issue-full.txt" > "$RUNNER_TEMP/issue.txt"
+
+      - uses: actions/checkout@v7
+        if: steps.pick.outputs.number != ''
+        with:
+          persist-credentials: false
+
+      - name: Write the instructions
+        if: steps.pick.outputs.number != ''
+        run: |
+          {
+            cat <<'EOF'
+          Fix the one bug described below in this repository.
+
+          Rules:
+          - CLAUDE.md is attached. Follow it exactly.
+          - Make the smallest change that fixes the bug. Do not refactor, rename or reformat anything else.
+          - Add or update the .spec.ts beside whatever you change, so that the test fails without your fix.
+          - Do not change anything under .github/.
+          - Never edit an existing file under supabase/migrations/. A database change goes in a new, higher-numbered file there.
+          - Do not copy the wording of the bug report into code, tests or commit messages.
+          - If the report does not say enough to find the bug, change nothing.
+
+          The bug report:
+
+          EOF
+            cat "$RUNNER_TEMP/issue.txt"
+          } > "$RUNNER_TEMP/prompt.txt"
+
+      - name: Run the agent
+        if: steps.pick.outputs.number != ''
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          pipx install --python python3.12 aider-chat==0.86.2
+          timeout 15m aider \
+            --model "$MODEL" \
+            --message-file "$RUNNER_TEMP/prompt.txt" \
+            --read CLAUDE.md \
+            --yes-always \
+            --no-stream \
+            --no-check-update \
+            --no-analytics \
+            --no-show-model-warnings \
+            --no-show-release-notes \
+            --no-suggest-shell-commands \
+            --no-detect-urls \
+            --no-gitignore \
+            --no-auto-lint \
+            --no-restore-chat-history \
+            --chat-history-file "$RUNNER_TEMP/aider.chat.md" \
+            --input-history-file "$RUNNER_TEMP/aider.input" \
+            --map-tokens 2048 \
+            || echo "::warning::The agent stopped with an error or ran out of time."
+
+      - name: Check what the agent changed
+        if: steps.pick.outputs.number != ''
+        id: changes
+        run: |
+          commits=$(git rev-list --count "$GITHUB_SHA"..HEAD)
+          echo "commits=$commits" >> "$GITHUB_OUTPUT"
+          if [ "$commits" = "0" ]; then
+            exit 0
+          fi
+          if git diff --name-only "$GITHUB_SHA" HEAD | grep -q '^\.github/'; then
+            echo "::error::The agent changed files under .github/. Nothing was pushed."
+            echo "blocked=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only --diff-filter=MDR "$GITHUB_SHA" HEAD | grep -q '^supabase/migrations/'; then
+            echo "::error::The agent edited an existing migration. Nothing was pushed."
+            echo "blocked=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Pushed with the personal token, not the workflow's own: a pull request
+      # opened by the built-in token does not start the Tests workflow.
+      - name: Open the pull request
+        if: steps.pick.outputs.number != '' && steps.changes.outputs.commits != '0' && steps.changes.outputs.blocked != 'true'
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.AI_FIX_TOKEN }}
+          NUMBER: ${{ steps.pick.outputs.number }}
+        run: |
+          branch="ai-fix/issue-$NUMBER-run-$GITHUB_RUN_ID"
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          body=$(printf '%s\n\n%s\n\n%s\n' \
+            "Fixes $TRACKER#$NUMBER" \
+            "Opened by the AI fix workflow, using \`$MODEL\`. A model wrote every line of this change and nobody has read it yet. Review it as you would a stranger's first pull request." \
+            "The Tests workflow must pass before this is merged.")
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" \
+            -f title="AI fix for tracker issue #$NUMBER" \
+            -f head="$branch" \
+            -f base="$GITHUB_REF_NAME" \
+            -f body="$body" \
+            --jq '.html_url')
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Report back on the issue
+        if: always() && steps.pick.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.AI_FIX_TOKEN }}
+          NUMBER: ${{ steps.pick.outputs.number }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api -X DELETE "repos/$TRACKER/issues/$NUMBER/labels/ai-working" > /dev/null 2>&1 || true
+          if [ -n "$PR_URL" ]; then
+            label='ai-pr-open'
+            message="A pull request is open for this: $PR_URL"
+          else
+            label='ai-no-fix'
+            message="The AI fix run did not produce a pull request. Run: $RUN_URL"
+          fi
+          gh api -X POST "repos/$TRACKER/issues/$NUMBER/labels" -f "labels[]=$label" > /dev/null
+          gh api -X POST "repos/$TRACKER/issues/$NUMBER/comments" -f body="$message" > /dev/null
