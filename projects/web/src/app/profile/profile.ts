@@ -172,6 +172,11 @@ import { ProblemDraft, ReportProblem } from './report-problem/report-problem';
             <button type="button" (click)="confirmLeave()" [disabled]="busy()">
               {{ leaving() ? 'Tap again to confirm' : 'Leave' }}
             </button>
+            @if (leaving()) {
+              <button type="button" class="undo" (click)="leaving.set(false)" [disabled]="busy()">
+                Cancel
+              </button>
+            }
           </div>
           <p class="hint"><a routerLink="/privacy">What we keep, and why</a>.</p>
         </section>
@@ -201,6 +206,9 @@ import { ProblemDraft, ReportProblem } from './report-problem/report-problem';
     </main>
   `,
   styles: `
+    .undo { min-height: 44px; padding: 0 14px; cursor: pointer; background: none;
+      color: var(--ink); border: 1.5px solid var(--line);
+      font: 700 14px var(--font-display); }
     .field-label { display: block; font-weight: 600; margin: 0 0 6px; }
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     h1 { margin: 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
@@ -468,8 +476,10 @@ export class Profile {
   /** Two taps, because leaving cancels fines and cannot be undone. */
   async confirmLeave(): Promise<void> {
     if (!this.leaving()) {
+      // No timer. A window that closes on its own leaves somebody who reads
+      // slowly, or who tabbed away, tapping a button that quietly means
+      // something else again. It is cancelled deliberately or not at all.
       this.leaving.set(true);
-      setTimeout(() => this.leaving.set(false), 5000);
       return;
     }
     this.busy.set(true);

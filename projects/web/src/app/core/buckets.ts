@@ -4,7 +4,7 @@ import { Fine } from './fines.service';
 const OPEN: readonly string[] = ['proposed', 'valid', 'payment_pending', 'disputed', 'upheld'];
 
 /** Where a fine ends up when it never got its seconds, or was called off. */
-const DEAD: readonly string[] = ['buried', 'withdrawn', 'overturned'];
+export const DEAD: readonly string[] = ['buried', 'withdrawn', 'overturned'];
 
 /**
  * Fines waiting on one person specifically: still open, not theirs, not against

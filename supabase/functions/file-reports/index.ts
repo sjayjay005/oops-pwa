@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
     }
 
     const issue = (await response.json()) as { number?: number; html_url?: string };
-    await admin
+    const { error: doneError } = await admin
       .from('problem_report')
       .update({
         sent_at: new Date().toISOString(),
@@ -136,6 +136,12 @@ Deno.serve(async (req) => {
         send_error: null,
       })
       .eq('id', row.id);
+    // The ticket already exists. Failing to record that means the next run
+    // files the same report again, so it is worth saying loudly even though
+    // there is no user-facing surface for it.
+    if (doneError) {
+      console.error(`filed ${row.ref} as #${issue.number} but could not mark it:`, doneError.message);
+    }
     filed += 1;
   }
 

@@ -1,0 +1,17 @@
+
+
+# These two are called by scheduled jobs, not by a signed-in person, so there
+# is no JWT to verify. Each one authenticates the caller itself with a shared
+# secret compared in constant time. Recorded here rather than left as
+# deploy-time state: send-push had it and file-reports did not, which is why
+# the report filer answered 401 at the gateway and never ran.
+[functions.send-push]
+verify_jwt = false
+
+[functions.file-reports]
+verify_jwt = false
+
+# send-sms is a Supabase auth hook. It cannot carry a user JWT and verifies a
+# Standard Webhooks signature instead.
+[functions.send-sms]
+verify_jwt = false

@@ -3,8 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Dispute, Fine, FinesService, TabRow, rands } from '../core/fines.service';
 import { needsSecondFrom } from '../core/buckets';
-import { Meeting, Membership, TeamService } from '../core/team.service';
+import { Meeting, Membership, TeamService, Announcement, SeasonResult } from '../core/team.service';
 import { SoundService } from '../core/sound.service';
+import { Notices } from '../fines/notices/notices';
 import { SupabaseService } from '../core/supabase.service';
 import { toE164Display } from '../core/phone';
 
@@ -18,7 +19,7 @@ import { toE164Display } from '../core/phone';
 @Component({
   selector: 'app-main',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, Notices],
   template: `
     <main class="screen">
       @if (loading()) {
@@ -150,6 +151,13 @@ import { toE164Display } from '../core/phone';
       }
 
       @if (error()) { <p class="note" role="alert">{{ error() }}</p> }
+      <app-notices
+        [notices]="notices()"
+        [results]="results()"
+        [canPost]="isAdmin()"
+        [busy]="posting()"
+        (posted)="postNotice($event)"
+      />
     </main>
   `,
   styles: `
@@ -244,6 +252,34 @@ export class Main {
   readonly switching = signal(false);
   readonly rulebookAccepted = signal(true);
   readonly error = signal<string | null>(null);
+  protected readonly notices = signal<Announcement[]>([]);
+  protected readonly results = signal<SeasonResult[]>([]);
+  protected readonly posting = signal(false);
+
+  protected async postNotice(body: string): Promise<void> {
+    this.posting.set(true);
+    try {
+      await this.teams.postAnnouncement(body);
+      this.notices.set(await this.teams.announcements());
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not send that.');
+    } finally {
+      this.posting.set(false);
+    }
+  }
+
+  private async loadNotices(): Promise<void> {
+    try {
+      const [notices, results] = await Promise.all([
+        this.teams.announcements(),
+        this.teams.seasonResults(),
+      ]);
+      this.notices.set(notices);
+      this.results.set(results);
+    } catch {
+      // The rest of Home is more important than the notice board.
+    }
+  }
 
   readonly money = rands;
   teamName = '';
@@ -284,6 +320,7 @@ export class Main {
       this.feed.set(feed);
       this.tab.set(tab);
       this.disputes.set(disputes);
+      await this.loadNotices();
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not load your home screen.');
     } finally {

@@ -62,7 +62,7 @@ body {
    promise any. The wash is drawn in the theme's own background colour, so it
    darkens a dark theme and lightens a light one, and the photo survives as
    texture rather than taking the page over. */
-:root { --bg-scrim: color-mix(in srgb, var(--bg) 82%, transparent); }
+:root { --bg-scrim: color-mix(in srgb, var(--bg) 93%, transparent); }
 
 :root[data-photo='on'] body {
   background-image:

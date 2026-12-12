@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { Fine, FinesService, TabRow, rands } from '../core/fines.service';
 import { PotEntry, TeamService } from '../core/team.service';
-import { countsAgainstYou } from '../core/buckets';
+import { countsAgainstYou, DEAD } from '../core/buckets';
 import { SupabaseService } from '../core/supabase.service';
 
 /** The pot, the most wanted, and your own record. */
@@ -38,6 +38,32 @@ import { SupabaseService } from '../core/supabase.service';
               <span class="rank">{{ i + 1 }}</span>
               <span class="who">{{ r.display_name }}</span>
               <span class="amt">{{ money(r.owed_cents + r.paid_cents) }}</span>
+            </div>
+          }
+        </section>
+
+        <section>
+          <h2>The sheriffs</h2>
+          @if (sheriffs().length === 0) {
+            <p class="empty">Nobody has issued a fine that stuck yet.</p>
+          }
+          @for (r of sheriffs(); track r.name; let i = $index) {
+            <div class="row">
+              <span class="rank">{{ i + 1 }}</span>
+              <span class="who">{{ r.name }}</span>
+              <span class="amt">{{ r.count }}</span>
+            </div>
+          }
+        </section>
+
+        <section>
+          <h2>Longest clean runs</h2>
+          <p class="hint">Days since each person was last fined.</p>
+          @for (r of cleanRuns(); track r.name; let i = $index) {
+            <div class="row">
+              <span class="rank">{{ i + 1 }}</span>
+              <span class="who">{{ r.name }}</span>
+              <span class="amt">{{ r.days === null ? 'never' : r.days + 'd' }}</span>
             </div>
           }
         </section>
@@ -104,6 +130,53 @@ export class Stats {
 
   constructor() {
     void this.load();
+  }
+
+  /** Who issues the fines that stick. The other half of Most Wanted. */
+  sheriffs(): { name: string; count: number }[] {
+    const tally = new Map<string, number>();
+    for (const f of this.feed()) {
+      if (DEAD.includes(f.state)) continue;
+      const who = f.issuer?.display_name ?? 'Someone';
+      tally.set(who, (tally.get(who) ?? 0) + 1);
+    }
+    return [...tally.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .slice(0, 5);
+  }
+
+  /** Days since each person was last fined. Null means never, which wins. */
+  cleanRuns(): { name: string; days: number | null }[] {
+    const last = new Map<string, number>();
+    const names = new Set<string>();
+    for (const r of this.tab()) names.add(r.display_name);
+    for (const f of this.feed()) {
+      if (DEAD.includes(f.state)) continue;
+      for (const o of f.fine_offender) {
+        const who = o.member?.display_name;
+        if (!who) continue;
+        names.add(who);
+        const when = new Date(f.created_at).getTime();
+        last.set(who, Math.max(last.get(who) ?? 0, when));
+      }
+    }
+    const now = Date.now();
+    return [...names]
+      .map((name) => {
+        const at = last.get(name);
+        return {
+          name,
+          days: at === undefined ? null : Math.floor((now - at) / 86_400_000),
+        };
+      })
+      .sort((a, b) => {
+        if (a.days === null && b.days === null) return a.name.localeCompare(b.name);
+        if (a.days === null) return -1;
+        if (b.days === null) return 1;
+        return b.days - a.days;
+      })
+      .slice(0, 5);
   }
 
   private async load(): Promise<void> {

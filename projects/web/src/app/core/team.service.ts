@@ -29,6 +29,43 @@ export interface RollRow {
   attended: boolean | null;
 }
 
+export const AWARDS = ['most_wanted', 'sheriff', 'clean_sheet'] as const;
+export type Award = (typeof AWARDS)[number];
+
+export function isAward(value: string): value is Award {
+  return AWARDS.some((a) => a === value);
+}
+
+export const AWARD_TITLES: Record<Award, string> = {
+  most_wanted: 'Most Wanted',
+  sheriff: 'The Sheriff',
+  clean_sheet: 'Clean Sheet',
+};
+
+export interface SeasonResult {
+  id: string;
+  label: string;
+  award: Award;
+  who: string;
+  stat: number;
+  decidedAt: string;
+}
+
+export interface Announcement {
+  id: string;
+  body: string;
+  created_at: string;
+  author: string;
+}
+
+export interface AuditRow {
+  at: string;
+  actor: string;
+  action: string;
+  targetKind: string;
+  reason: string;
+}
+
 export interface JoinCode {
   code: string;
   expiresAt: string;
@@ -477,6 +514,62 @@ export class TeamService {
       p_link: photo?.link ?? '',
     });
     if (error) throw error;
+  }
+
+  async announcements(limit = 20): Promise<Announcement[]> {
+    const { data, error } = await this.db
+      .from('announcement')
+      .select('id, body, created_at, author:member(display_name)')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) throw error;
+    return (data ?? []).map((a) => ({
+      id: a.id,
+      body: a.body,
+      created_at: a.created_at,
+      author: a.author?.display_name ?? 'An admin',
+    }));
+  }
+
+  async postAnnouncement(body: string): Promise<string> {
+    const { data, error } = await this.db.rpc('post_announcement', { p_body: body });
+    if (error) throw error;
+    return data;
+  }
+
+  async audit(limit = 50): Promise<AuditRow[]> {
+    const { data, error } = await this.db.rpc('team_audit', { p_limit: limit });
+    if (error) throw error;
+    return (data ?? []).map((r) => ({
+      at: r.at,
+      actor: r.actor,
+      action: r.action,
+      targetKind: r.target_kind,
+      reason: r.reason,
+    }));
+  }
+
+  async seasonResults(): Promise<SeasonResult[]> {
+    const { data, error } = await this.db
+      .from('season_result')
+      .select('id, label, award, display_name, stat, decided_at')
+      .order('decided_at', { ascending: false })
+      .limit(30);
+    if (error) throw error;
+    return (data ?? []).map((r) => ({
+      id: r.id,
+      label: r.label,
+      award: isAward(r.award) ? r.award : 'most_wanted',
+      who: r.display_name,
+      stat: r.stat,
+      decidedAt: r.decided_at,
+    }));
+  }
+
+  async closeSeason(label: string): Promise<number> {
+    const { data, error } = await this.db.rpc('close_season', { p_label: label });
+    if (error) throw error;
+    return data;
   }
 
   async closeBlockers(): Promise<string[]> {

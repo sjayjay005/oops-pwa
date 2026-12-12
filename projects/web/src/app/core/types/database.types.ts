@@ -66,6 +66,46 @@ export type Database = {
           },
         ]
       }
+      announcement: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          team_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcement_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "member"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcement_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       common_fine: {
         Row: {
           fine_type_id: string
@@ -980,6 +1020,61 @@ export type Database = {
         }
         Relationships: []
       }
+      season_result: {
+        Row: {
+          award: string
+          decided_at: string
+          display_name: string
+          id: string
+          label: string
+          member_id: string | null
+          period_end: string
+          period_start: string
+          stat: number
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          award: string
+          decided_at?: string
+          display_name: string
+          id?: string
+          label: string
+          member_id?: string | null
+          period_end: string
+          period_start: string
+          stat: number
+          team_id: string
+        }
+        Update: {
+          award?: string
+          decided_at?: string
+          display_name?: string
+          id?: string
+          label?: string
+          member_id?: string | null
+          period_end?: string
+          period_start?: string
+          stat?: number
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_result_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "member"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "season_result_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team: {
         Row: {
           account_name: string | null
@@ -1187,6 +1282,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      close_season: {
+        Args: { p_label: string; p_since?: string }
+        Returns: number
+      }
       close_team: { Args: { p_typed_name: string }; Returns: undefined }
       complete_meeting: { Args: { p_meeting_id: string }; Returns: undefined }
       create_team: {
@@ -1250,6 +1349,7 @@ export type Database = {
           target_id: string
         }[]
       }
+      post_announcement: { Args: { p_body: string }; Returns: string }
       raise_dispute: {
         Args: { p_fine_id: string; p_reason: string }
         Returns: string
@@ -1376,6 +1476,16 @@ export type Database = {
           p_theme?: string
         }
         Returns: undefined
+      }
+      team_audit: {
+        Args: { p_limit?: number }
+        Returns: {
+          action: string
+          actor: string
+          at: string
+          reason: string
+          target_kind: string
+        }[]
       }
       team_close_blockers: {
         Args: Record<PropertyKey, never>
