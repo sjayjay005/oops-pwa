@@ -61,6 +61,18 @@ import { SupabaseService } from '../core/supabase.service';
           }
         </header>
 
+        <!-- FP-1: until this is accepted, issue_fine refuses. Said here
+             because this is where an added member lands. -->
+        @if (!rulebookAccepted()) {
+          <a class="rulebook" routerLink="/rulebook">
+            <div>
+              <p class="line">Read the rulebook first</p>
+              <p class="sub2">You cannot fine or be fined until you have agreed to it.</p>
+            </div>
+            <span class="act">Read it</span>
+          </a>
+        }
+
         <!-- What you owe. The one number worth opening the app for. -->
         <section class="owe" [class.clear]="owed() === 0">
           <p class="label">{{ owed() === 0 ? "You're square with the pot" : 'You owe the pot' }}</p>
@@ -176,6 +188,8 @@ import { SupabaseService } from '../core/supabase.service';
     .day { display: block; font: 700 24px/1 var(--font-display); }
     .mon { display: block; font: 600 12px/1.3 var(--font-display); text-transform: uppercase; }
 
+    .rulebook { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px; border: 1.5px solid var(--hot); text-decoration: none; color: inherit; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
       min-height: 56px; padding: 12px 14px; border: 1px solid var(--line);
       text-decoration: none; color: inherit; }
@@ -224,6 +238,7 @@ export class Main {
   readonly starting = signal(false);
   readonly teams_ = signal<Membership[]>([]);
   readonly switching = signal(false);
+  readonly rulebookAccepted = signal(true);
   readonly error = signal<string | null>(null);
 
   readonly money = rands;
@@ -243,6 +258,13 @@ export class Main {
       const me = await this.supabase.currentMember();
       this.member.set(me);
       if (!me) return;
+
+      const { data: consent } = await this.supabase.client
+        .from('member')
+        .select('rulebook_accepted_at')
+        .eq('id', me.id)
+        .maybeSingle();
+      this.rulebookAccepted.set(Boolean(consent?.rulebook_accepted_at));
 
       // Loading the team also applies its palette to <html>.
       const [, meeting, feed, tab, disputes, memberships] = await Promise.all([
