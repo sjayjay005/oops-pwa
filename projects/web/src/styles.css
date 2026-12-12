@@ -4,6 +4,12 @@
   --bg: #000;
   --ink: #fff;
   --mut: #a6a6a6;
+  /* A raised surface: banners, callouts, the install nag. Derived from the two
+     tokens every theme already sets, so a new theme gets one for free. Without
+     a definition var(--panel) resolves to nothing and the surface is
+     transparent, which is how the install banner and the report form came to
+     sit directly on top of the page behind them. */
+  --panel: color-mix(in srgb, var(--ink) 8%, var(--bg));
   --acc: #fff;
   --on: #000;
   --line: #4d4d4d;
