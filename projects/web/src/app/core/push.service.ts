@@ -10,6 +10,20 @@ import { environment } from '../../environments/environment';
  * is the one people deny out of reflex, and a denial is close to permanent:
  * the browser will not ask again, and clearing it is buried in site settings.
  */
+interface SubscriptionKeys {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+function subscriptionKeys(sub: PushSubscription): SubscriptionKeys | null {
+  const json: PushSubscriptionJSON = sub.toJSON();
+  const p256dh = json.keys?.['p256dh'];
+  const auth = json.keys?.['auth'];
+  if (!json.endpoint || !p256dh || !auth) return null;
+  return { endpoint: json.endpoint, p256dh, auth };
+}
+
 @Injectable({ providedIn: 'root' })
 export class PushService {
   private readonly swPush = inject(SwPush);
@@ -45,13 +59,13 @@ export class PushService {
       const sub = await this.swPush.requestSubscription({
         serverPublicKey: environment.vapidPublicKey,
       });
-      const json = sub.toJSON() as { endpoint?: string; keys?: Record<string, string> };
-      if (!json.endpoint || !json.keys?.['p256dh'] || !json.keys?.['auth']) return 'failed';
+      const keys = subscriptionKeys(sub);
+      if (!keys) return 'failed';
 
       const { error } = await this.supabase.client.rpc('save_push_subscription', {
-        p_endpoint: json.endpoint,
-        p_p256dh: json.keys['p256dh'],
-        p_auth: json.keys['auth'],
+        p_endpoint: keys.endpoint,
+        p_p256dh: keys.p256dh,
+        p_auth: keys.auth,
       });
       if (error) throw error;
       this.enabled.set(true);
@@ -85,7 +99,11 @@ export class PushService {
   listenForTaps(navigate: (url: string) => void): void {
     if (!this.supported) return;
     this.swPush.notificationClicks.subscribe(({ notification }) => {
-      const url = (notification.data as { url?: string } | undefined)?.url;
+      const data: unknown = notification.data;
+    const url =
+      typeof data === 'object' && data !== null && 'url' in data && typeof data.url === 'string'
+        ? data.url
+        : undefined;
       if (url) navigate(url);
     });
   }

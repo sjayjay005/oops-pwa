@@ -128,15 +128,15 @@ export class SignIn {
   pin = '';
 
   /** Exactly what will be dialled, so a wrong country is visible before sending. */
-  preview() {
+  preview(): string {
     return toE164(this.dial(), this.phone());
   }
 
-  valid() {
+  valid(): boolean {
     return isValidPhone(this.dial(), this.phone());
   }
 
-  async sendPin() {
+  async sendPin(): Promise<void> {
     const to = this.preview();
     if (!to) {
       this.error.set('That does not look like a phone number.');
@@ -155,7 +155,7 @@ export class SignIn {
     this.step.set('pin');
   }
 
-  async verifyPin() {
+  async verifyPin(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     const { error } = await this.supabase.client.auth.verifyOtp({
@@ -174,7 +174,7 @@ export class SignIn {
   }
 
   /** Pasting the whole SMS should work, not just the bare digits. */
-  onPaste(event: ClipboardEvent) {
+  onPaste(event: ClipboardEvent): void {
     const text = event.clipboardData?.getData('text') ?? '';
     const digits = text.replace(/[^0-9]/g, '');
     if (!digits) return;
@@ -187,7 +187,7 @@ export class SignIn {
    * confirmation. Either can refuse, so a refusal explains the manual route
    * rather than failing quietly.
    */
-  async pasteFromClipboard() {
+  async pasteFromClipboard(): Promise<void> {
     if (typeof navigator === 'undefined' || !navigator.clipboard?.readText) {
       this.error.set("This browser won't hand over the clipboard. Long-press the box and choose Paste.");
       return;
@@ -206,7 +206,7 @@ export class SignIn {
     }
   }
 
-  back() {
+  back(): void {
     this.pin = '';
     this.error.set(null);
     this.step.set('phone');

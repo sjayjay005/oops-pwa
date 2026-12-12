@@ -129,7 +129,7 @@ export class Disputes {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const [me, all] = await Promise.all([this.supabase.currentMember(), this.fines.disputes()]);
       this.myId.set(me?.id ?? null);
@@ -141,19 +141,19 @@ export class Disputes {
     }
   }
 
-  open() {
+  open(): Dispute[] {
     return this.all().filter((d) => d.outcome === null);
   }
 
-  closed() {
+  closed(): Dispute[] {
     return this.all().filter((d) => d.outcome !== null);
   }
 
-  upholds(d: Dispute) {
+  upholds(d: Dispute): number {
     return d.dispute_vote.filter((v) => v.uphold).length;
   }
 
-  overturns(d: Dispute) {
+  overturns(d: Dispute): number {
     return d.dispute_vote.filter((v) => !v.uphold).length;
   }
 
@@ -183,7 +183,7 @@ export class Disputes {
     return `${Math.max(1, Math.floor(ms / 60_000))} min to vote`;
   }
 
-  async vote(d: Dispute, uphold: boolean) {
+  async vote(d: Dispute, uphold: boolean): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -199,7 +199,7 @@ export class Disputes {
   }
 
   private msg(e: unknown): string {
-    if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
+    if (e && typeof e === 'object' && 'message' in e) return String((e).message);
     return 'Something went wrong.';
   }
 }

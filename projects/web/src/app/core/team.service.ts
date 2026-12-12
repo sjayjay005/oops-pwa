@@ -3,6 +3,19 @@ import { SupabaseService } from './supabase.service';
 import { Member } from './fines.service';
 
 export const THEMES = ['zebra', 'lion', 'leopard', 'elephant', 'rhino', 'buffalo'] as const;
+
+export const DEFAULT_THEME: Theme = 'zebra';
+
+export const GIPHY_RATINGS = ['g', 'pg', 'pg-13', 'r'] as const;
+export type GiphyRating = (typeof GIPHY_RATINGS)[number];
+
+export function isGiphyRating(value: string | null): value is GiphyRating {
+  return value !== null && GIPHY_RATINGS.some((r) => r === value);
+}
+
+export function isTheme(value: string): value is Theme {
+  return THEMES.some((t) => t === value);
+}
 export type Theme = (typeof THEMES)[number];
 
 export interface Team {
@@ -108,7 +121,14 @@ export class TeamService {
       )
       .maybeSingle();
     if (error) throw error;
-    const team = (data as unknown as Team) ?? null;
+    const team =
+      data === null
+        ? null
+        : {
+            ...data,
+            theme: isTheme(data.theme) ? data.theme : DEFAULT_THEME,
+            giphy_rating: isGiphyRating(data.giphy_rating) ? data.giphy_rating : 'pg',
+          };
     if (team) {
       this.applyTheme(team.theme);
       this.applyMode(this.mode());
@@ -123,7 +143,7 @@ export class TeamService {
   }
 
   /** The six animal palettes live in styles.css, keyed off data-theme. */
-  applyTheme(theme: Theme) {
+  applyTheme(theme: Theme): void {
     document.documentElement.dataset['theme'] = theme;
   }
 
@@ -131,7 +151,7 @@ export class TeamService {
    * A season only ever overrides the accent. The requirement is explicit that a
    * theme changes colours and nothing else, so layout and type stay put.
    */
-  applySeason(season: Season | null) {
+  applySeason(season: Season | null): void {
     const root = document.documentElement;
     if (season?.accent) {
       root.style.setProperty('--acc', season.accent);
@@ -151,7 +171,7 @@ export class TeamService {
     }
   }
 
-  applyMode(mode: 'dark' | 'light') {
+  applyMode(mode: 'dark' | 'light'): void {
     document.documentElement.dataset['mode'] = mode;
     try {
       localStorage.setItem(MODE_KEY, mode);
@@ -163,7 +183,7 @@ export class TeamService {
   async seasons(): Promise<Season[]> {
     const { data, error } = await this.db.from('season').select('*').order('sort');
     if (error) throw error;
-    return (data ?? []) as Season[];
+    return (data ?? []);
   }
 
   /** The key itself is never returned anywhere; only whether one is set. */
@@ -185,7 +205,7 @@ export class TeamService {
       .order('occurred_on', { ascending: false })
       .limit(100);
     if (error) throw error;
-    return (data ?? []) as unknown as PotEntry[];
+    return (data ?? []).map((r) => ({ ...r, direction: r.direction === 'out' ? 'out' : 'in' }));
   }
 
   async addPotEntry(direction: 'in' | 'out', amountCents: number, description: string): Promise<string> {
@@ -197,7 +217,7 @@ export class TeamService {
       p_receipt_path: null,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   }
 
   async approvePotEntry(id: string): Promise<void> {
@@ -251,7 +271,7 @@ export class TeamService {
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    return (data as Meeting) ?? null;
+    return (data) ?? null;
   }
 
   async scheduleMeeting(startsAt: string, place?: string, repeatRule?: string): Promise<string> {
@@ -261,7 +281,7 @@ export class TeamService {
       p_repeat_rule: repeatRule ?? null,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   }
 
   async completeMeeting(id: string): Promise<void> {
@@ -278,7 +298,10 @@ export class TeamService {
   async myTeams(): Promise<Membership[]> {
     const { data, error } = await this.db.rpc('my_teams');
     if (error) throw error;
-    return (data ?? []) as unknown as Membership[];
+    return (data ?? []).map((r) => ({
+      ...r,
+      theme: isTheme(r.theme) ? r.theme : DEFAULT_THEME,
+    }));
   }
 
   /**
@@ -296,7 +319,7 @@ export class TeamService {
       p_display_name: displayName,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   }
 
   async addMember(displayName: string, phone: string): Promise<string> {
@@ -305,7 +328,7 @@ export class TeamService {
       p_phone: phone,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   }
 
   async setRole(memberId: string, role: 'member' | 'treasurer' | 'admin'): Promise<void> {
@@ -347,6 +370,6 @@ export class TeamService {
       .select('id, display_name, role, active, paused, phone')
       .order('display_name');
     if (error) throw error;
-    return (data ?? []) as (Member & { active: boolean; paused: boolean; phone: string })[];
+    return (data ?? []);
   }
 }

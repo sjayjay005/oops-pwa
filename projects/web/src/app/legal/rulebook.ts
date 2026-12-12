@@ -126,7 +126,7 @@ export class Rulebook {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const session = await this.supabase.session();
       const [team, { data }] = await Promise.all([
@@ -147,16 +147,16 @@ export class Rulebook {
     }
   }
 
-  accepted() {
+  accepted(): boolean {
     return this.acceptedAt() !== null;
   }
 
-  acceptedOn() {
+  acceptedOn(): string {
     const at = this.acceptedAt();
     return at ? new Date(at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   }
 
-  async decide(accept: boolean) {
+  async decide(accept: boolean): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -171,7 +171,7 @@ export class Rulebook {
   }
 
   private msg(e: unknown): string {
-    if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
+    if (e && typeof e === 'object' && 'message' in e) return String((e).message);
     return 'Something went wrong.';
   }
 }

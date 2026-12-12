@@ -71,7 +71,8 @@ Deno.serve(async (req) => {
 
     if (!subs?.length) {
       // Nothing to send to. Mark it done rather than retry it forever.
-      await admin.from('push_outbox')
+      await admin
+        .from('push_outbox')
         .update({ sent_at: new Date().toISOString(), error: 'no subscription' })
         .eq('id', row.id);
       continue;
@@ -108,7 +109,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    await admin.from('push_outbox')
+    await admin
+      .from('push_outbox')
       .update({
         sent_at: new Date().toISOString(),
         error: delivered ? null : 'no device accepted it',

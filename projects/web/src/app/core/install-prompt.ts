@@ -18,11 +18,13 @@ import { InstallService } from './install.service';
           <strong>Put Oops on your home screen.</strong>
           @if (install.needsManual()) {
             <span class="how">
-              Tap <span class="key" aria-hidden="true">&#x2191;</span><span class="sr">Share</span>
-              in Safari's toolbar, then <b>Add to Home Screen</b>.
+              Tap <span class="key" aria-hidden="true">&#x2191;</span
+              ><span class="sr">Share</span> in Safari's toolbar, then <b>Add to Home Screen</b>.
             </span>
           } @else {
-            <span class="how">Opens full screen, and notifications only work once it is installed.</span>
+            <span class="how"
+              >Opens full screen, and notifications only work once it is installed.</span
+            >
           }
         </div>
 

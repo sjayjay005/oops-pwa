@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ShareService } from '../core/share.service';
 import { RouterLink } from '@angular/router';
+import { shareLabelFor } from '../core/phone';
 
 /**
  * The public face. Everything else in the app is behind a phone number, so this
@@ -198,11 +199,9 @@ export class Landing {
   private readonly sharer = inject(ShareService);
   readonly shareLabel = signal('Invite your team');
 
-  async invite() {
+  async invite(): Promise<void> {
     const how = await this.sharer.share(this.sharer.inviteText());
-    this.shareLabel.set(
-      how === 'copied' ? 'Link copied' : how === 'failed' ? 'Could not share' : 'Invite your team',
-    );
+    this.shareLabel.set(shareLabelFor(how, 'Invite your team'));
     if (how === 'copied') setTimeout(() => this.shareLabel.set('Invite your team'), 2500);
   }
 

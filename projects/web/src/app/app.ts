@@ -46,7 +46,7 @@ export class App {
    * stays hidden on sign-in and for anyone not yet on a team -- where every
    * destination it offers would turn them away anyway.
    */
-  private async check(url: string) {
+  private async check(url: string): Promise<void> {
     if (url === '/' || url.startsWith('/?') || url.startsWith('/signin')) {
       this.showNav.set(false);
       this.isAdmin.set(false);

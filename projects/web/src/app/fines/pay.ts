@@ -106,7 +106,7 @@ export class Pay {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const [team, me, tab] = await Promise.all([
         this.teams.team(),
@@ -137,7 +137,7 @@ export class Pay {
     return `${prefix}-${who}-${tail}`;
   }
 
-  async copyRef() {
+  async copyRef(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.reference());
       this.copied.set(true);

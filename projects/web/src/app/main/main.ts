@@ -6,6 +6,7 @@ import { needsSecondFrom } from '../core/buckets';
 import { Meeting, Membership, TeamService } from '../core/team.service';
 import { SoundService } from '../core/sound.service';
 import { SupabaseService } from '../core/supabase.service';
+import { toE164Display } from '../core/phone';
 
 /**
  * Home, per docs/design/Main.dc.html: what you owe, when the team next meets,
@@ -252,11 +253,11 @@ export class Main {
     void this.load();
   }
 
-  async load() {
+  async load(): Promise<void> {
     try {
       const session = await this.supabase.session();
       const raw = session?.user.phone;
-      this.phone.set(raw ? (raw.startsWith('+') ? raw : `+${raw}`) : null);
+      this.phone.set(toE164Display(raw));
 
       const me = await this.supabase.currentMember();
       this.member.set(me);
@@ -290,7 +291,7 @@ export class Main {
     }
   }
 
-  activeTeamId() {
+  activeTeamId(): string | null {
     return this.teams_().find((t) => t.is_active)?.team_id ?? null;
   }
 
@@ -299,7 +300,7 @@ export class Main {
    * reloaded rather than patched: a half-switched screen showing one team's
    * fines beside another's tab would be worse than a moment's wait.
    */
-  async switchTeam(teamId: string) {
+  async switchTeam(teamId: string): Promise<void> {
     if (!teamId || teamId === this.activeTeamId()) return;
     this.switching.set(true);
     this.error.set(null);
@@ -314,15 +315,15 @@ export class Main {
     }
   }
 
-  isAdmin() {
+  isAdmin(): boolean {
     return this.member()?.role === 'admin';
   }
 
-  firstName() {
+  firstName(): string | undefined {
     return (this.member()?.display_name ?? '').split(' ')[0];
   }
 
-  today() {
+  today(): string {
     return new Date().toLocaleDateString('en-ZA', {
       weekday: 'long',
       day: 'numeric',
@@ -330,17 +331,17 @@ export class Main {
     });
   }
 
-  owed() {
+  owed(): number {
     const me = this.member()?.id;
     return this.tab().find((r) => r.member_id === me)?.owed_cents ?? 0;
   }
 
-  waiting() {
+  waiting(): Fine[] {
     return needsSecondFrom(this.feed(), this.member()?.id ?? null).slice(0, 5);
   }
 
   /** Open disputes this person may actually vote on. */
-  votable() {
+  votable(): Dispute[] {
     const me = this.member()?.id;
     if (!me) return [];
     return this.disputes().filter(
@@ -353,7 +354,7 @@ export class Main {
   }
 
   /** Fines against this person that are still live. */
-  mine() {
+  mine(): Fine[] {
     const me = this.member()?.id;
     if (!me) return [];
     return this.feed().filter(
@@ -363,35 +364,35 @@ export class Main {
     );
   }
 
-  myShare(f: Fine) {
+  myShare(f: Fine): number {
     const me = this.member()?.id;
     return f.fine_offender.find((o) => o.member?.id === me)?.share_cents ?? f.amount_cents;
   }
 
-  offenders(f: Fine) {
+  offenders(f: Fine): string {
     const names = f.fine_offender.map((o) => o.member?.display_name ?? 'someone');
     return names.length <= 1 ? (names[0] ?? 'someone') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
   }
 
   /** "an Aikona", "a Yoh" -- the design writes fines this way. */
-  article(f: Fine) {
+  article(f: Fine): string {
     return this.articleOf(f.fine_type?.name);
   }
 
-  articleOf(name: string | undefined) {
+  articleOf(name: string | undefined): string {
     if (!name) return 'a fine';
     return /^[AEIOU]/i.test(name) ? `an ${name}` : `a ${name}`;
   }
 
-  meetingDay(m: Meeting) {
+  meetingDay(m: Meeting): number {
     return new Date(m.starts_at).getDate();
   }
 
-  meetingMonth(m: Meeting) {
+  meetingMonth(m: Meeting): string {
     return new Date(m.starts_at).toLocaleDateString('en-ZA', { month: 'short' });
   }
 
-  meetingWhen(m: Meeting) {
+  meetingWhen(m: Meeting): string {
     return new Date(m.starts_at).toLocaleDateString('en-ZA', {
       weekday: 'long',
       hour: '2-digit',
@@ -399,7 +400,7 @@ export class Main {
     });
   }
 
-  countdown(m: Meeting) {
+  countdown(m: Meeting): string {
     const days = Math.ceil((new Date(m.starts_at).getTime() - Date.now()) / 86_400_000);
     if (days < 0) return 'overdue';
     if (days === 0) return 'today';
@@ -407,12 +408,12 @@ export class Main {
     return `in ${days} days`;
   }
 
-  closes(d: Dispute) {
+  closes(d: Dispute): string {
     const hours = Math.floor((new Date(d.closes_at).getTime() - Date.now()) / 3_600_000);
     return hours <= 0 ? 'any moment' : `in ${hours} hours`;
   }
 
-  async startTeam() {
+  async startTeam(): Promise<void> {
     this.starting.set(true);
     this.error.set(null);
     try {
@@ -428,7 +429,7 @@ export class Main {
     }
   }
 
-  async signOut() {
+  async signOut(): Promise<void> {
     await this.supabase.signOut();
     await this.router.navigate(['/']);
   }

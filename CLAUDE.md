@@ -1,8 +1,8 @@
 # Oops — working agreement
 
 **[ARCHITECTURE.md](./ARCHITECTURE.md) is binding. Read it before writing code.**
-It defines the layer structure (`libs/types`, `data-access`, `ui-core`,
-`ui-feature`, `implementations`, and the `bff/`), the `oops-ui-` /
+It defines the layer structure (`libs/types`, `infrastructure`, `data-access`,
+`ui-core`, `ui-feature`, `implementations`, and the `bff/`), the `oops-ui-` /
 `oops-implementations-` selector prefixes, and the four-file rule.
 
 The short version, so there is no excuse for getting it wrong:
@@ -11,10 +11,26 @@ The short version, so there is no excuse for getting it wrong:
   `name.spec.ts`. No inline templates. No inline styles. SCSS, not CSS.
 - **Dumb components** (`ui-core`, `ui-feature`) take inputs and emit outputs.
   They inject no services, await nothing, and navigate nowhere.
+- **Data down, events up.** A parent talks to a child through inputs; a child
+  talks to its parent by emitting an output. Never sideways to a sibling,
+  never down past a child, never up except by emitting.
 - **`data-access` holds calls and only calls.** The base URL never leaves that
   layer; callers pass parameters, never URLs.
+- **`infrastructure` holds the plumbing** — JWT, logging, interceptors,
+  config, storage. The logger **redacts**: no phone numbers, tokens, fine
+  reasons or comment bodies reach a log line, ever.
 - **`implementations` orchestrates.** It is the only layer that knows both
   where data comes from and what the screen looks like. Routes point here.
+- **Every component and service has a `.spec.ts`.** Test the public surface
+  only. For a component, public means *what the template uses* — everything
+  else is private by design and is tested through the public call that uses it.
+  Never widen a member so a test can reach it.
+- **No comments.** Rename the thing, extract a named function, or write the
+  test. A comment is the one part of the file nothing keeps honest.
+- **No `any`, no `as`, no `!`, no `enum`.** `unknown` only as a doorway,
+  narrowed within a few lines — never resting in a signature or a field.
+  Impossible states are impossible: discriminated unions, not loose booleans.
+  `strict` and `noUncheckedIndexedAccess` are on; keep the build clean.
 
 ## Project rules that predate the architecture and still hold
 
@@ -51,6 +67,14 @@ The short version, so there is no excuse for getting it wrong:
   table returns 200 before trusting any 401.
 - **curl ignores CORS.** A passing curl says nothing about whether a browser
   can call the endpoint.
+
+## Linting
+
+`npx ng lint` must pass. It enforces: no `any`, no `as`, no `!`, no `enum`,
+explicit return types on exported functions, cyclomatic **complexity 10**,
+max depth 3, max 4 params, no nested ternaries, and **at most 7 injected
+services per class** — past that, group them behind a facade in the feature's
+`services/` folder (`tools/eslint/oops-rules.js`).
 
 ## Testing
 

@@ -28,6 +28,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx ng lint
       - run: npm test -- --watch=false
       # Built here as well: a type error that the tests happen not to reach
       # would otherwise only surface in Cloudflare's build, after merge.

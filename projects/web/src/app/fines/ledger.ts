@@ -127,7 +127,7 @@ export class Ledger {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const [entries, me] = await Promise.all([this.teams.ledger(), this.supabase.currentMember()]);
       this.entries.set(entries);
@@ -139,7 +139,7 @@ export class Ledger {
     }
   }
 
-  balance() {
+  balance(): number {
     return this.entries().reduce(
       (n, e) => n + (e.direction === 'in' ? e.amount_cents : -e.amount_cents),
       0,
@@ -160,7 +160,7 @@ export class Ledger {
     return rows.reverse();
   }
 
-  async add() {
+  async add(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -175,7 +175,7 @@ export class Ledger {
     }
   }
 
-  async approve(e: PotEntry) {
+  async approve(e: PotEntry): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -189,7 +189,7 @@ export class Ledger {
   }
 
   private msg(e: unknown): string {
-    if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
+    if (e && typeof e === 'object' && 'message' in e) return String((e).message);
     return 'Something went wrong.';
   }
 }

@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-type Note = { hz: number; at: number; for: number; gain?: number; type?: OscillatorType };
+interface Note { hz: number; at: number; for: number; gain?: number; type?: OscillatorType }
 
 const KEY = 'oops.muted';
 
@@ -16,7 +16,7 @@ export class SoundService {
   readonly muted = signal(this.read());
   private ctx: AudioContext | null = null;
 
-  toggleMuted() {
+  toggleMuted(): void {
     const next = !this.muted();
     this.muted.set(next);
     try {
@@ -27,7 +27,7 @@ export class SoundService {
   }
 
   /** A fine lands. */
-  issued() {
+  issued(): void {
     this.play([
       { hz: 392, at: 0, for: 0.09 },
       { hz: 587.33, at: 0.07, for: 0.14 },
@@ -35,7 +35,7 @@ export class SoundService {
   }
 
   /** Someone backs you up. */
-  seconded() {
+  seconded(): void {
     this.play([
       { hz: 523.25, at: 0, for: 0.1 },
       { hz: 659.25, at: 0.08, for: 0.1 },
@@ -44,19 +44,19 @@ export class SoundService {
   }
 
   /** Picking a person, choosing a type. */
-  tap() {
+  tap(): void {
     this.play([{ hz: 880, at: 0, for: 0.035, gain: 0.05, type: 'triangle' }]);
   }
 
   /** The database said no. */
-  nope() {
+  nope(): void {
     this.play([
       { hz: 196, at: 0, for: 0.12, type: 'sawtooth', gain: 0.05 },
       { hz: 147, at: 0.1, for: 0.2, type: 'sawtooth', gain: 0.05 },
     ]);
   }
 
-  private play(notes: Note[]) {
+  private play(notes: Note[]): void {
     if (this.muted()) return;
     const ctx = this.context();
     if (!ctx) return;

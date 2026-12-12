@@ -7,7 +7,7 @@ import { ShareService } from '../core/share.service';
 import { Meeting, THEMES, Team, TeamService, Theme } from '../core/team.service';
 import { SupabaseService } from '../core/supabase.service';
 import { PhoneField } from '../core/phone-field';
-import { DEFAULT_COUNTRY, isValidPhone, toE164 } from '../core/phone';
+import { DEFAULT_COUNTRY, isValidPhone, toE164, shareLabelFor } from '../core/phone';
 
 type Row = Member & { active: boolean; paused: boolean; phone: string };
 
@@ -314,7 +314,21 @@ export class TeamScreen {
     void this.load();
   }
 
-  private async load() {
+  private fillSettings(team: Team | null): void {
+    if (!team) return;
+    this.teamName = team.name;
+    this.bankName = team.bank_name ?? '';
+    this.accountName = team.account_name ?? '';
+    this.accountNumber = team.account_number ?? '';
+    this.branchCode = team.branch_code ?? '';
+    this.refPrefix = team.pay_reference_prefix ?? '';
+    this.rulebook = team.rulebook ?? '';
+    this.windowHours = team.second_window_hours;
+    this.discreetPush = team.discreet_push ?? false;
+    this.themeChoice.set(team.theme);
+  }
+
+  private async load(): Promise<void> {
     try {
       const [team, members, me, meeting] = await Promise.all([
         this.teams.team(),
@@ -326,22 +340,12 @@ export class TeamScreen {
       const [types, commons] = await Promise.all([this.fines.fineTypes(), this.fines.commonFines()]);
       this.fineTypes.set(types);
       this.commons.set(commons);
-      if (types.length) this.newCommonType = types[0].id;
+      const [firstType] = types;
+      if (firstType) this.newCommonType = firstType.id;
       this.team.set(team);
       this.members.set(members);
       this.isAdmin.set(me?.role === 'admin');
-      if (team) {
-        this.teamName = team.name;
-        this.bankName = team.bank_name ?? '';
-        this.accountName = team.account_name ?? '';
-        this.accountNumber = team.account_number ?? '';
-        this.branchCode = team.branch_code ?? '';
-        this.refPrefix = team.pay_reference_prefix ?? '';
-        this.rulebook = team.rulebook ?? '';
-        this.windowHours = team.second_window_hours;
-        this.discreetPush = team.discreet_push ?? false;
-        this.themeChoice.set(team.theme);
-      }
+      this.fillSettings(team);
     } catch (e) {
       this.error.set(this.msg(e));
     } finally {
@@ -349,7 +353,7 @@ export class TeamScreen {
     }
   }
 
-  async saveBank() {
+  async saveBank(): Promise<void> {
     await this.run(async () => {
       await this.teams.setBankDetails({
         bankName: this.bankName, accountName: this.accountName,
@@ -361,14 +365,14 @@ export class TeamScreen {
     });
   }
 
-  async saveRulebook() {
+  async saveRulebook(): Promise<void> {
     await this.run(async () => {
       await this.teams.setRulebook(this.rulebook);
       this.message.set('Rulebook saved.');
     });
   }
 
-  async saveAmount(t: FineType) {
+  async saveAmount(t: FineType): Promise<void> {
     const rands = this.draftAmount[t.id];
     await this.run(async () => {
       await this.fines.setFineTypeAmounts(t.id, Math.round((rands ?? 0) * 100), null, null);
@@ -377,7 +381,7 @@ export class TeamScreen {
     });
   }
 
-  async saveRange(t: FineType) {
+  async saveRange(t: FineType): Promise<void> {
     const lo = this.draftMin[t.id] ?? (t.min_cents ?? 0) / 100;
     const hi = this.draftMax[t.id] ?? (t.max_cents ?? 0) / 100;
     await this.run(async () => {
@@ -387,7 +391,7 @@ export class TeamScreen {
     });
   }
 
-  async addCommon() {
+  async addCommon(): Promise<void> {
     await this.run(async () => {
       await this.fines.upsertCommonFine(null, this.newCommonType, this.newCommonReason);
       this.newCommonReason = '';
@@ -396,7 +400,7 @@ export class TeamScreen {
     });
   }
 
-  async dropCommon(id: string) {
+  async dropCommon(id: string): Promise<void> {
     await this.run(async () => {
       await this.fines.deleteCommonFine(id);
       this.commons.set(await this.fines.commonFines());
@@ -404,19 +408,19 @@ export class TeamScreen {
     });
   }
 
-  async invite() {
+  async invite(): Promise<void> {
     const how = await this.sharer.share(this.sharer.inviteText(this.team()?.name));
-    this.shareLabel.set(how === 'copied' ? 'Link copied' : how === 'failed' ? 'Could not share' : 'Invite by WhatsApp');
+    this.shareLabel.set(shareLabelFor(how, 'Invite by WhatsApp'));
     if (how === 'copied') setTimeout(() => this.shareLabel.set('Invite by WhatsApp'), 2500);
   }
 
-  whenText(m: Meeting) {
+  whenText(m: Meeting): string {
     return new Date(m.starts_at).toLocaleString('en-ZA', {
       weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
     });
   }
 
-  async schedule() {
+  async schedule(): Promise<void> {
     await this.run(async () => {
       // datetime-local has no zone; the Date constructor reads it as local time,
       // which is what someone typing 15:30 means.
@@ -434,7 +438,7 @@ export class TeamScreen {
     });
   }
 
-  async markDone(m: Meeting) {
+  async markDone(m: Meeting): Promise<void> {
     await this.run(async () => {
       await this.teams.completeMeeting(m.id);
       this.meeting.set(await this.teams.nextMeeting());
@@ -442,7 +446,7 @@ export class TeamScreen {
     });
   }
 
-  async callOff(m: Meeting) {
+  async callOff(m: Meeting): Promise<void> {
     await this.run(async () => {
       await this.teams.cancelMeeting(m.id);
       this.meeting.set(await this.teams.nextMeeting());
@@ -451,17 +455,17 @@ export class TeamScreen {
   }
 
   /** Applied immediately so the choice can be seen before it is saved. */
-  previewTheme(theme: Theme) {
+  previewTheme(theme: Theme): void {
     this.themeChoice.set(theme);
     this.teams.applyTheme(theme);
     this.sound.tap();
   }
 
-  phoneOk() {
+  phoneOk(): boolean {
     return isValidPhone(this.newDial(), this.newPhone());
   }
 
-  async add() {
+  async add(): Promise<void> {
     await this.run(async () => {
       await this.teams.addMember(this.newName, toE164(this.newDial(), this.newPhone()));
       this.newName = '';
@@ -472,7 +476,7 @@ export class TeamScreen {
     });
   }
 
-  async changeRole(m: Row, role: 'member' | 'treasurer' | 'admin') {
+  async changeRole(m: Row, role: 'member' | 'treasurer' | 'admin'): Promise<void> {
     await this.run(async () => {
       await this.teams.setRole(m.id, role);
       this.members.set(await this.teams.allMembers());
@@ -480,7 +484,7 @@ export class TeamScreen {
     });
   }
 
-  async toggleActive(m: Row) {
+  async toggleActive(m: Row): Promise<void> {
     await this.run(async () => {
       await this.teams.setActive(m.id, !m.active);
       this.members.set(await this.teams.allMembers());
@@ -488,7 +492,7 @@ export class TeamScreen {
     });
   }
 
-  async save() {
+  async save(): Promise<void> {
     await this.run(async () => {
       await this.teams.updateTeam({
         name: this.teamName,
@@ -502,7 +506,7 @@ export class TeamScreen {
     });
   }
 
-  private async run(work: () => Promise<void>) {
+  private async run(work: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     this.message.set(null);
@@ -523,7 +527,7 @@ export class TeamScreen {
   }
 
   private msg(e: unknown): string {
-    if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
+    if (e && typeof e === 'object' && 'message' in e) return String((e).message);
     return 'Something went wrong.';
   }
 }
