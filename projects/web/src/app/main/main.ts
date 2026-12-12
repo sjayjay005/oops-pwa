@@ -201,6 +201,9 @@ import { SupabaseService } from '../core/supabase.service';
     .ticket { display: flex; align-items: stretch; border: 1.5px solid var(--line);
       text-decoration: none; color: inherit; }
     .ticket:hover { border-color: var(--ink); }
+    /* The reason, not the type, is what tells you which fine this is. */
+    .ticket .body .line { font: 600 clamp(15px, 4.2vw, 17px)/1.35 var(--font-body);
+      text-wrap: pretty; }
     .stub { flex: none; width: 80px; display: grid; place-items: center; padding: 10px 6px;
       background: var(--acc); color: var(--on); border-right: 2px dashed var(--bg); }
     .amt { font: 700 20px/1 var(--font-display); font-variant-numeric: tabular-nums; }
