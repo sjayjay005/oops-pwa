@@ -1,9 +1,17 @@
-name: Build and deploy
+name: Redirect the old GitHub Pages address
+
+# The app lives at oopsfines.pages.dev now. This address keeps working because
+# a QR code is printed, a link is in a WhatsApp thread, and an old install sits
+# on somebody's phone -- none of which can be recalled.
+#
+# Deleting this workflow would have been worse than keeping it: GitHub Pages
+# goes on serving the last build, so the old address would hold a frozen copy
+# of the app indefinitely, still signing people in and still looking current.
+# A redirect is the only ending that strands nobody.
 
 on:
   push:
     branches: [master]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,38 +19,23 @@ permissions:
   pages: write
   id-token: write
 
-# Keyed per ref, not one global "pages" group. The old shape let a pull
-# request build cancel a master deploy already in flight, which it did more
-# than once. Only a newer push to the same ref should cancel an older one,
-# and never on master, where a cancelled run means an undeployed merge.
+# Keyed per ref. One global group with cancel-in-progress let a pull request
+# build cancel a master deploy already in flight, which it did more than once.
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # The suite includes guards over supabase/migrations -- no membership
-      # lookup without naming the team, no revoke beside a create. Both are SQL
-      # faults nothing in the app could catch, and both have already shipped
-      # once, so the build is where they get stopped.
-      - run: npm test -- --watch=false
-      - run: npx ng build web --base-href /oops-pwa/
-      # GitHub Pages has no server rewrites: serve the app shell for deep links.
-      - run: cp dist/web/browser/index.html dist/web/browser/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist/web/browser
+          path: redirect
 
   deploy:
-    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
     environment:
