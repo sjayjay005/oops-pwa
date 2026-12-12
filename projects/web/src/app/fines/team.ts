@@ -187,6 +187,16 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
                  [(ngModel)]="windowHours" [disabled]="busy()" />
           <p class="hint">Unseconded fines are buried once this runs out.</p>
 
+          <label class="check" for="discreet">
+            <input id="discreet" name="discreet" type="checkbox"
+                   [(ngModel)]="discreetPush" [disabled]="busy()" />
+            <span>Discreet notifications</span>
+          </label>
+          <p class="hint">
+            Notifications name this team and nothing else - no issuer, no fine, no amount.
+            For a team whose business has no place on a work lock screen.
+          </p>
+
           <a class="link-row" routerLink="/themes">
             <span>Team theme, season and sounds</span><span aria-hidden="true">&rarr;</span>
           </a>
@@ -203,6 +213,8 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
   `,
   styles: `
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
+    .check { display: flex; align-items: center; gap: 0.55rem; cursor: pointer; }
+    .check input { width: 1.1rem; height: 1.1rem; accent-color: var(--acc); }
     .back:hover { color: var(--ink); }
     h1 { margin: 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     h2 { margin: 0 0 10px; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
@@ -296,6 +308,7 @@ export class TeamScreen {
   readonly newPhone = signal('');
   teamName = '';
   windowHours = 48;
+  discreetPush = false;
 
   constructor() {
     void this.load();
@@ -326,6 +339,7 @@ export class TeamScreen {
         this.refPrefix = team.pay_reference_prefix ?? '';
         this.rulebook = team.rulebook ?? '';
         this.windowHours = team.second_window_hours;
+        this.discreetPush = team.discreet_push ?? false;
         this.themeChoice.set(team.theme);
       }
     } catch (e) {
@@ -481,6 +495,7 @@ export class TeamScreen {
         theme: this.themeChoice(),
         windowHours: Number(this.windowHours),
       });
+      await this.teams.setDiscreetPush(this.discreetPush);
       this.team.set(await this.teams.team());
       this.message.set('Saved.');
       this.sound.seconded();

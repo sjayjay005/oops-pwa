@@ -10,6 +10,7 @@ export interface Team {
   name: string;
   theme: Theme;
   second_window_hours: number;
+  discreet_push: boolean;
   monthly_cap_cents: number;
   season_key: string | null;
   season_auto: boolean;
@@ -103,7 +104,7 @@ export class TeamService {
     const { data, error } = await this.db
       .from('team')
       .select(
-        'id, name, theme, second_window_hours, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
+        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
       )
       .maybeSingle();
     if (error) throw error;
@@ -326,6 +327,16 @@ export class TeamService {
       p_theme: patch.theme ?? null,
       p_second_window_hours: patch.windowHours ?? null,
     });
+    if (error) throw error;
+  }
+
+  /**
+   * How much of this team's business shows on a lock screen. Its own RPC
+   * rather than a field on update_team: it is admin-gated separately, and a
+   * team can want it without touching anything else.
+   */
+  async setDiscreetPush(on: boolean): Promise<void> {
+    const { error } = await this.db.rpc('set_discreet_push', { p_on: on });
     if (error) throw error;
   }
 
