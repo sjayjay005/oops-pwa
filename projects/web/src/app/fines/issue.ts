@@ -14,8 +14,19 @@ import { TeamService } from '../core/team.service';
   imports: [FormsModule, RouterLink],
   template: `
     <main class="screen">
-      <a class="back" routerLink="/home">&larr; Feed</a>
+      <a class="back" routerLink="/home">&larr; Home</a>
       <h1>Fine someone</h1>
+      <!-- The team is named here because this is the one screen where getting
+           it wrong cannot be taken back quietly: the fine lands, and everyone
+           on the other team sees it. -->
+      @if (teamName()) {
+        <p class="whose">
+          in <strong>{{ teamName() }}</strong>
+          @if (teamCount() > 1) {
+            <a routerLink="/home">switch</a>
+          }
+        </p>
+      }
 
       @if (loading()) {
         <p class="quiet">Loading...</p>
@@ -123,6 +134,9 @@ import { TeamService } from '../core/team.service';
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     .back:hover { color: var(--ink); }
     h1 { margin: 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
+    .whose { margin: -6px 0 0; font-size: 16px; color: var(--mut); }
+    .whose strong { color: var(--ink); font-weight: 600; }
+    .whose a { margin-left: 10px; font-size: 14px; color: var(--mut); }
     .quiet { margin: 0; color: var(--mut); font-size: 15px; }
     form { display: flex; flex-direction: column; gap: 8px; }
     fieldset { margin: 0 0 12px; padding: 0; border: 0; }
@@ -170,6 +184,8 @@ export class Issue {
   readonly types = signal<FineType[]>([]);
   readonly commons = signal<CommonFine[]>([]);
   readonly picked = signal<Set<string>>(new Set());
+  readonly teamName = signal<string | null>(null);
+  readonly teamCount = signal(0);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -192,12 +208,16 @@ export class Issue {
 
   private async load() {
     try {
-      const [me, members, types, commons] = await Promise.all([
+      const [me, members, types, commons, team, memberships] = await Promise.all([
         this.supabase.currentMember(),
         this.fines.members(),
         this.fines.fineTypes(),
         this.fines.commonFines(),
+        this.teams.team(),
+        this.teams.myTeams(),
       ]);
+      this.teamName.set(team?.name ?? null);
+      this.teamCount.set(memberships.length);
       this.myId.set(me?.id ?? null);
       this.members.set(members);
       this.types.set(types);

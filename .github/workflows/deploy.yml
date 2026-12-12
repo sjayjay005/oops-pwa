@@ -29,6 +29,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The suite includes guards over supabase/migrations -- no membership
+      # lookup without naming the team, no revoke beside a create. Both are SQL
+      # faults nothing in the app could catch, and both have already shipped
+      # once, so the build is where they get stopped.
       - run: npm test -- --watch=false
       - run: npx ng build web --base-href /oops-pwa/
       # GitHub Pages has no server rewrites: serve the app shell for deep links.

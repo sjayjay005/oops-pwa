@@ -37,6 +37,59 @@
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-body); }
+
+/* Each animal carries its own markings.
+   Colour alone was not enough to tell two teams apart at a glance, and a fine
+   went to the wrong one because of it. A pattern is recognised before a hue
+   is, and certainly before a name is read.
+   Kept at a few percent of the ink colour so it reads as texture rather than
+   decoration, and so contrast is untouched -- NFR-10 still has to hold. The
+   fixed attachment keeps it still while the page scrolls, so it behaves like
+   the paper rather than part of the content. */
+body {
+  background-image: var(--pattern, none);
+  background-attachment: fixed;
+}
+:root { --mark: color-mix(in srgb, var(--ink) 4%, transparent); }
+
+/* Zebra: the stripes of the wordmark. */
+[data-theme='zebra'] {
+  --pattern: repeating-linear-gradient(118deg,
+    var(--mark) 0 10px, transparent 10px 26px);
+}
+/* Lion: a low sun, broad and warm. */
+[data-theme='lion'] {
+  --pattern: repeating-linear-gradient(0deg,
+    var(--mark) 0 2px, transparent 2px 22px);
+}
+/* Leopard: rosettes, scattered rather than ruled. */
+[data-theme='leopard'] {
+  --pattern:
+    radial-gradient(circle at 20% 25%, var(--mark) 0 7px, transparent 8px),
+    radial-gradient(circle at 68% 62%, var(--mark) 0 9px, transparent 10px),
+    radial-gradient(circle at 42% 88%, var(--mark) 0 6px, transparent 7px);
+  background-size: 120px 120px;
+}
+/* Elephant: creased hide, a crosshatch. */
+[data-theme='elephant'] {
+  --pattern:
+    repeating-linear-gradient(45deg, var(--mark) 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(-45deg, var(--mark) 0 1px, transparent 1px 18px);
+}
+/* Rhino: plated, heavy blocks. */
+[data-theme='rhino'] {
+  --pattern:
+    repeating-linear-gradient(90deg, var(--mark) 0 2px, transparent 2px 54px),
+    repeating-linear-gradient(0deg, var(--mark) 0 2px, transparent 2px 54px);
+}
+/* Buffalo: the sweep of a horn. */
+[data-theme='buffalo'] {
+  --pattern: repeating-linear-gradient(-30deg,
+    var(--mark) 0 3px, transparent 3px 14px, var(--mark) 14px 15px, transparent 15px 40px);
+}
+
+/* Anyone who has asked for less movement and less noise gets a plain ground. */
+@media (prefers-reduced-motion: reduce) { body { background-image: none; } }
 /* A backstop, not a licence: the causes are fixed by min-width and the fluid
    scale above. This stops one stray wide child turning the whole app into a
    sideways pan on a phone. */
