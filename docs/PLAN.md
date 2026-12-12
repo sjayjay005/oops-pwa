@@ -29,13 +29,18 @@ Fourteen features are built and deployed, the database holds 23 migrations, and
 | Stats and the pot | Built. Balance, Most Wanted, personal record |
 | Pay by EFT | Built. Bank details and a per-member reference |
 | Pot ledger | Built. Running balance, second approver on spending |
+| Push notifications | Built. To the people involved in a fine, never the team |
+| Multiple teams | Built. One number, several teams, with a switcher |
+| Fair play limits | Built. Caps, pile-on limits and reporting, enforced in issue_fine |
+| Privacy and data rights | Built. Download, leave, sit out; no cookies |
+| Landing page | Built. The public face, with invite sharing |
 
 ## What does not exist
 
 | Gap | Why it is not trivial |
 | --- | --- |
 | Awards and certificates | Needs period closing, award rules per the catalogue, and certificate generation |
-| Reminders | Needs scheduled sending, and the 18:00-08:00 and weekend rule |
+| Reminders | The sending path now exists. What is missing is the schedule and the 18:00-08:00 and weekend rule |
 | Email confirmation (PR-5) | Needs an email sender and a confirmation link flow |
 | Proof expiry (EV-9) | A scheduled delete, 90 days after a fine closes |
 | Chat posting (RM-4) | WhatsApp or Teams integration, and RM-5's rules about what never goes out |
