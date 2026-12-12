@@ -77,6 +77,14 @@ export const routes: Routes = [
   },
   // Public: a person has to be able to read this before signing up.
   {
+    path: 'join/:code',
+    loadComponent: () => import('./join/join').then((m) => m.Join),
+  },
+  {
+    path: 'join',
+    loadComponent: () => import('./join/join').then((m) => m.Join),
+  },
+  {
     path: 'privacy',
     loadComponent: () => import('./legal/privacy').then((m) => m.Privacy),
   },

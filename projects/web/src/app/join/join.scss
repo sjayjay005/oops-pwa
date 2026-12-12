@@ -1,0 +1,63 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+h1 {
+  margin: 0;
+  font: 700 clamp(28px, 9vw, 40px) / 1 var(--font-display);
+}
+
+.lede {
+  margin: 0;
+  font-size: clamp(16px, 4.4vw, 18px);
+  line-height: 1.45;
+}
+
+label {
+  font: 600 13px / 1.2 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+
+input {
+  padding: 13px 14px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  font-size: clamp(16px, 4.6vw, 18px);
+  letter-spacing: 0.12em;
+  font-family: var(--font-body);
+}
+
+button {
+  min-height: 50px;
+  padding: 0 18px;
+  cursor: pointer;
+  background: var(--acc);
+  color: var(--on);
+  border: 0;
+  font: 700 16px var(--font-display);
+}
+
+button:disabled {
+  background: var(--line);
+  color: var(--mut);
+  cursor: default;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mut);
+  line-height: 1.45;
+}
+
+.note {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--hot);
+  line-height: 1.45;
+}

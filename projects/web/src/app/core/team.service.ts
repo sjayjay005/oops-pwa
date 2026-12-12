@@ -15,6 +15,16 @@ export type ProblemArea = (typeof PROBLEM_AREAS)[number];
 
 const APP_VERSION = 'web';
 
+export interface JoinCode {
+  code: string;
+  expiresAt: string;
+}
+
+export interface CodeLookup {
+  teamName: string;
+  alreadyMember: boolean;
+}
+
 export interface Photo {
   id: string;
   alt: string;
@@ -86,6 +96,8 @@ export interface Team {
   giphy_enabled: boolean;
   giphy_rating: 'g' | 'pg' | 'pg-13' | 'r';
   fine_sound: FineSound;
+  join_code: string | null;
+  join_code_expires_at: string | null;
   per_target_weekly_limit: number | null;
   max_share_percent: number | null;
   background_url: string | null;
@@ -178,7 +190,7 @@ export class TeamService {
     const { data, error } = await this.db
       .from('team')
       .select(
-        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, fine_sound, per_target_weekly_limit, max_share_percent, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
+        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, fine_sound, join_code, join_code_expires_at, per_target_weekly_limit, max_share_percent, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
       )
       .maybeSingle();
     if (error) throw error;
@@ -449,6 +461,36 @@ export class TeamService {
       p_link: photo?.link ?? '',
     });
     if (error) throw error;
+  }
+
+  async rotateJoinCode(days = 14): Promise<JoinCode> {
+    const { data, error } = await this.db.rpc('rotate_join_code', { p_days: days });
+    if (error) throw error;
+    const row = data?.[0];
+    if (!row) throw new Error('No code came back.');
+    return { code: row.code, expiresAt: row.expires_at };
+  }
+
+  async revokeJoinCode(): Promise<void> {
+    const { error } = await this.db.rpc('revoke_join_code');
+    if (error) throw error;
+  }
+
+  async teamForCode(code: string): Promise<CodeLookup> {
+    const { data, error } = await this.db.rpc('team_for_code', { p_code: code });
+    if (error) throw error;
+    const row = data?.[0];
+    if (!row) throw new Error('That code is not valid any more');
+    return { teamName: row.team_name, alreadyMember: row.already_member };
+  }
+
+  async joinWithCode(code: string, displayName: string): Promise<string> {
+    const { data, error } = await this.db.rpc('join_with_code', {
+      p_code: code,
+      p_display_name: displayName,
+    });
+    if (error) throw error;
+    return data;
   }
 
   async setFineSound(sound: FineSound): Promise<void> {

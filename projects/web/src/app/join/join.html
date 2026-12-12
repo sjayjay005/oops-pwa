@@ -1,0 +1,36 @@
+<main class="screen">
+  <h1>Join a team</h1>
+
+  @if (!signedIn()) {
+    <p class="lede">
+      Sign in with your phone number first, then this code adds you to the team.
+    </p>
+    <label for="code">Team code</label>
+    <input id="code" name="code" [(ngModel)]="typed" placeholder="ABCD2345" autocapitalize="characters" />
+    <button type="button" (click)="signIn()">Sign in to join</button>
+  } @else if (found(); as team) {
+    @if (team.alreadyMember) {
+      <p class="lede">You are already on <strong>{{ team.teamName }}</strong>.</p>
+      <button type="button" (click)="join()" [disabled]="joining()">
+        {{ joining() ? 'Switching...' : 'Switch to ' + team.teamName }}
+      </button>
+    } @else {
+      <p class="lede">You have been invited to <strong>{{ team.teamName }}</strong>.</p>
+      <label for="name">What should the team call you?</label>
+      <input id="name" name="name" [(ngModel)]="displayName" placeholder="Thabo" />
+      <button type="button" (click)="join()" [disabled]="joining() || !displayName.trim()">
+        {{ joining() ? 'Joining...' : 'Join ' + team.teamName }}
+      </button>
+      <p class="hint">Your number is already on your account. Nobody else sees it.</p>
+    }
+  } @else {
+    <label for="code">Team code</label>
+    <input id="code" name="code" [(ngModel)]="typed" placeholder="ABCD2345"
+           autocapitalize="characters" (keyup.enter)="check()" />
+    <button type="button" (click)="check()" [disabled]="checking() || !typed.trim()">
+      {{ checking() ? 'Checking...' : 'Find the team' }}
+    </button>
+  }
+
+  @if (error(); as problem) { <p class="note" role="alert">{{ problem }}</p> }
+</main>
