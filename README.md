@@ -34,6 +34,17 @@ supabase/migrations/   database schema and rules
 
 A Chrome extension (`projects/extension`) is planned as a second front end on the same backend.
 
+## Where it lives
+
+**[oopsfines.pages.dev](https://oopsfines.pages.dev)** — the app, and the page to
+send colleagues.
+
+Also served from GitHub Pages at `sjayjay005.github.io/oops-pwa/`, from the same
+build and the same tests. The only difference is the base href: `/` on
+Cloudflare, `/oops-pwa/` on GitHub. The URL is the app's identity -- the service
+worker, the stored session and the installed icon all belong to an origin -- so
+moving between them means reinstalling and signing in again.
+
 ## Setup
 
 The app builds and the deploy pipeline is in place. The backend is not connected yet.
