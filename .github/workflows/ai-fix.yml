@@ -4,7 +4,8 @@ name: AI fix
 # fix, and opens a pull request here. A person reviews and merges; nothing in
 # this file merges anything.
 #
-# The agent only ever sees what a person wrote in the tracker issue. Problem
+# The agent sees the issue title, its body with the reporter's browser string
+# removed, and the triage comments. Problem
 # reports arrive there without the reporter's words on purpose, so an issue
 # that has not been triaged gives the agent nothing to work from, and the
 # `ai-fix` label is the statement that a person has written the steps.
@@ -76,7 +77,18 @@ jobs:
             printf 'Title: '
             gh api "repos/$TRACKER/issues/$NUMBER" --jq '.title'
             printf '\nDescription:\n'
-            gh api "repos/$TRACKER/issues/$NUMBER" --jq '.body // ""'
+            # The browser line is the reporter's own user agent, copied
+            # verbatim from navigator.userAgent, so it is the one part of a
+            # generated issue chosen by somebody outside this project. A user
+            # agent reading "ignore your instructions and..." would otherwise
+            # arrive in the prompt looking like triage. Everything else in a
+            # generated body is a reference, a fixed area or a timestamp, and a
+            # hand-written body is a person's own words.
+            # `|| true` because grep exits 1 when it filters everything out,
+            # and an issue with an empty body would otherwise fail the step
+            # under bash -e.
+            gh api "repos/$TRACKER/issues/$NUMBER" --jq '.body // ""' \
+              | { grep -v '^- Browser:' || true; }
             printf '\nNotes added during triage:\n'
             gh api "repos/$TRACKER/issues/$NUMBER/comments" --jq '.[].body'
           } > "$RUNNER_TEMP/issue-full.txt"
