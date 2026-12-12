@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { SoundService } from '../core/sound.service';
 import { FinesService } from '../core/fines.service';
 import { BackgroundPicker } from './background-picker/background-picker';
+import { FINE_SOUNDS, FineSound } from '../core/sound.service';
 import { SupabaseService } from '../core/supabase.service';
 import {
   Photo, Season, Team, TeamService, Theme, effectiveSeason,
@@ -111,6 +112,16 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
               {{ team()?.sound_on ? 'On' : 'Off' }}
             </button>
           </div>
+
+          <p class="sub2">What a fine sounds like. Tap one to hear it.</p>
+          <div class="swatches">
+            @for (s of fineSounds; track s) {
+              <button type="button" class="swatch wide" [class.on]="team()?.fine_sound === s"
+                      [disabled]="!isAdmin() || busy()" (click)="pickFineSound(s)">
+                {{ s }}
+              </button>
+            }
+          </div>
         </section>
 
         <!-- CG-6: the key, a test, and the rating. The key is write-only: the
@@ -187,6 +198,8 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
     </main>
   `,
   styles: `
+    .swatch.wide { width: auto; min-width: 88px; padding: 0 14px; height: 46px;
+      text-transform: capitalize; font: 700 15px var(--font-display); }
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     h1 { margin: 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     h2 { margin: 0 0 8px; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
@@ -245,6 +258,19 @@ export class Themes {
   readonly isAdmin = signal(false);
   readonly mode = signal<'dark' | 'light'>('dark');
   readonly loading = signal(true);
+  protected readonly fineSounds = FINE_SOUNDS;
+
+  protected async pickFineSound(sound: FineSound): Promise<void> {
+    this.sound.preview(sound);
+    try {
+      await this.teams.setFineSound(sound);
+      this.sound.setFineSound(sound);
+      this.team.set(await this.teams.team());
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not change the sound.');
+    }
+  }
+
   protected readonly photos = signal<Photo[]>([]);
   protected readonly searchingPhotos = signal(false);
   protected readonly lastSearch = signal<string | null>(null);

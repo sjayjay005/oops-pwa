@@ -35,5 +35,28 @@
 .tabbar a:hover { color: var(--ink); }
 /* The active tab is marked by colour and a rule, not by colour alone. */
 .tabbar a.on { color: var(--ink); border-top-color: var(--acc); }
-.tabbar a.primary { color: var(--acc); }
-.tabbar a.primary.on { color: var(--acc); border-top-color: var(--acc); }
+/* Issuing a fine is what the app is for, so it is not one tab among eight.
+   It sits in the middle, raised out of the bar, and keeps its size when the
+   others shrink to fit a narrow phone. */
+.tabbar a.primary {
+  flex: 0 0 auto;
+  min-width: 68px;
+  margin: -14px 6px 0;
+  padding-top: 8px;
+  background: var(--acc);
+  color: var(--on);
+  border-top: 0;
+  box-shadow: 0 -2px 0 0 var(--bg);
+}
+
+.tabbar a.primary .ico {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.tabbar a.primary.on,
+.tabbar a.primary:hover {
+  color: var(--on);
+  border-top-color: transparent;
+  filter: brightness(1.08);
+}

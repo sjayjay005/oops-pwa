@@ -184,17 +184,20 @@ import { ProblemDraft, ReportProblem } from './report-problem/report-problem';
           </p>
         </section>
 
+        <section>
+        <app-report-problem
+          [sending]="reporting()"
+          [reference]="reportRef()"
+          [failure]="reportError()"
+          (submitted)="sendReport($event)"
+        />
+        </section>
+
         <button class="out" type="button" (click)="signOut()">Sign out</button>
       }
 
       @if (message()) { <p class="ok">{{ message() }}</p> }
       @if (error()) { <p class="note" role="alert">{{ error() }}</p> }
-      <app-report-problem
-        [sending]="reporting()"
-        [reference]="reportRef()"
-        [failure]="reportError()"
-        (submitted)="sendReport($event)"
-      />
     </main>
   `,
   styles: `
