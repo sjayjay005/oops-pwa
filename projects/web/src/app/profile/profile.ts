@@ -8,19 +8,20 @@ import { PushService } from '../core/push.service';
 import { Membership, TeamService } from '../core/team.service';
 import { toE164Display } from '../core/phone';
 import { ProblemDraft, ReportProblem } from './report-problem/report-problem';
+import { Loader } from '../core/loader/loader';
 
 /** Mug shot, name, email and the member's own settings. PR-1 to PR-8. */
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, ReportProblem],
+  imports: [FormsModule, RouterLink, ReportProblem, Loader],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Home</a>
       <h1>Your profile</h1>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-loader />
       } @else {
         <!-- PR-1: a mug shot frame with height lines and a placard. -->
         <section class="shot">

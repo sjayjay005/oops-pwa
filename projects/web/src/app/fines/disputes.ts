@@ -3,19 +3,20 @@ import { RouterLink } from '@angular/router';
 import { Dispute, FinesService, rands } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
 import { SupabaseService } from '../core/supabase.service';
+import { Skeleton } from '../core/skeleton/skeleton';
 
 /** Open votes and settled ones, per docs/requirements.md "Dispute list". */
 @Component({
   selector: 'app-disputes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, Skeleton],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
       <h1>Disputes</h1>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-skeleton [rows]="3" label="Loading disputes" />
       } @else if (all().length === 0) {
         <p class="empty">Nobody has argued with a fine yet.</p>
       } @else {

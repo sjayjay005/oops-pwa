@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { MediaService } from '../core/media.service';
 import { SupabaseService } from '../core/supabase.service';
 import { Team, TeamService } from '../core/team.service';
+import { Loader } from '../core/loader/loader';
 
 /**
  * FP-1: nobody is in the game until they accept. Declining has no consequence
@@ -14,14 +15,14 @@ import { Team, TeamService } from '../core/team.service';
 @Component({
   selector: 'app-rulebook',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, Loader],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Home</a>
       <h1>The rulebook</h1>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-loader />
       } @else {
         @if (accepted()) {
           <p class="ok">You accepted this on {{ acceptedOn() }}.</p>

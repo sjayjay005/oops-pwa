@@ -1,0 +1,60 @@
+.bones {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row.card {
+  padding: 12px;
+  border: 1.5px solid var(--line);
+}
+
+/* Drawn from --ink so it belongs to whichever theme is on, and kept faint
+   enough that it reads as absence rather than content. */
+.bar {
+  height: 12px;
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  position: relative;
+  overflow: hidden;
+}
+
+.head {
+  height: 17px;
+  width: 42%;
+}
+
+.wide { width: 100%; }
+.narrow { width: 62%; }
+
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ink) 7%, transparent),
+    transparent
+  );
+  animation: sweep 1.4s ease-in-out infinite;
+}
+
+.row:nth-child(2) .bar::after { animation-delay: 0.12s; }
+.row:nth-child(3) .bar::after { animation-delay: 0.24s; }
+.row:nth-child(4) .bar::after { animation-delay: 0.36s; }
+
+@keyframes sweep {
+  100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar::after { animation: none; }
+}

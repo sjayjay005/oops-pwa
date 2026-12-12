@@ -12,6 +12,7 @@ import { Rsvp } from './rsvp/rsvp';
 import { SupabaseService } from '../core/supabase.service';
 import { PhoneField } from '../core/phone-field';
 import { DEFAULT_COUNTRY, isValidPhone, toE164, shareLabelFor } from '../core/phone';
+import { Skeleton } from '../core/skeleton/skeleton';
 
 type Row = Member & { active: boolean; paused: boolean; phone: string };
 
@@ -19,14 +20,14 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
 @Component({
   selector: 'app-team',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, PhoneField, Rsvp],
+  imports: [DatePipe, FormsModule, RouterLink, PhoneField, Rsvp, Skeleton],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
       <h1>{{ team()?.name ?? 'Team' }}</h1>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-skeleton [rows]="4" label="Loading the team" />
       } @else if (!isAdmin()) {
         <p class="quiet">Only an admin can change the team.</p>
         <section>

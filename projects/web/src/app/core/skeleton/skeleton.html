@@ -1,0 +1,9 @@
+<div class="bones" role="status" [attr.aria-label]="label()">
+  @for (i of lines; track i) {
+    <div class="row" [class.card]="card()">
+      @if (card()) { <span class="bar head"></span> }
+      <span class="bar wide"></span>
+      <span class="bar narrow"></span>
+    </div>
+  }
+</div>

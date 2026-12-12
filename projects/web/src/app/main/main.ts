@@ -8,6 +8,7 @@ import { SoundService } from '../core/sound.service';
 import { Notices } from '../fines/notices/notices';
 import { SupabaseService } from '../core/supabase.service';
 import { toE164Display } from '../core/phone';
+import { Loader } from '../core/loader/loader';
 
 /**
  * Home, per docs/design/Main.dc.html: what you owe, when the team next meets,
@@ -19,11 +20,11 @@ import { toE164Display } from '../core/phone';
 @Component({
   selector: 'app-main',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule, Notices],
+  imports: [RouterLink, FormsModule, Notices, Loader],
   template: `
     <main class="screen">
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-loader />
       } @else if (!member()) {
         <p class="eyebrow">Signed in as {{ phone() ?? 'unknown' }}</p>
         <h1>Start a team</h1>

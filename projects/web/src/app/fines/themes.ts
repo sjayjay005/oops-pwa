@@ -1,3 +1,4 @@
+import { Loader } from '../core/loader/loader';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -24,7 +25,7 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
 @Component({
   selector: 'app-themes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule, BackgroundPicker],
+  imports: [RouterLink, FormsModule, BackgroundPicker, Loader],
   template: `
     <main class="screen">
       <a class="back" routerLink="/team">&larr; Team settings</a>
@@ -34,7 +35,7 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
       </p>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-loader />
       } @else {
         <!-- A live sample, so a choice can be seen before it is kept. -->
         <section class="preview">
