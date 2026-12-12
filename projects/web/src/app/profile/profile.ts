@@ -7,12 +7,13 @@ import { SupabaseService } from '../core/supabase.service';
 import { PushService } from '../core/push.service';
 import { Membership, TeamService } from '../core/team.service';
 import { toE164Display } from '../core/phone';
+import { ProblemDraft, ReportProblem } from './report-problem/report-problem';
 
 /** Mug shot, name, email and the member's own settings. PR-1 to PR-8. */
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ReportProblem],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Home</a>
@@ -188,6 +189,12 @@ import { toE164Display } from '../core/phone';
 
       @if (message()) { <p class="ok">{{ message() }}</p> }
       @if (error()) { <p class="note" role="alert">{{ error() }}</p> }
+      <app-report-problem
+        [sending]="reporting()"
+        [reference]="reportRef()"
+        [failure]="reportError()"
+        (submitted)="sendReport($event)"
+      />
     </main>
   `,
   styles: `
@@ -270,6 +277,21 @@ export class Profile {
   readonly busy = signal(false);
   readonly uploading = signal(false);
   readonly error = signal<string | null>(null);
+  protected readonly reporting = signal(false);
+  protected readonly reportRef = signal<string | null>(null);
+  protected readonly reportError = signal<string | null>(null);
+
+  protected async sendReport(draft: ProblemDraft): Promise<void> {
+    this.reporting.set(true);
+    this.reportError.set(null);
+    try {
+      this.reportRef.set(await this.teams_.reportProblem(draft.area, draft.description));
+    } catch (e) {
+      this.reportError.set(e instanceof Error ? e.message : 'Could not send that report.');
+    } finally {
+      this.reporting.set(false);
+    }
+  }
   readonly message = signal<string | null>(null);
   readonly paused = signal(false);
   readonly leaving = signal(false);

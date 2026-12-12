@@ -6,15 +6,19 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-export interface Database {
+export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
   graphql_public: {
-    Tables: Record<never, never>
-    Views: Record<never, never>
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
     Functions: {
       graphql: {
         Args: {
@@ -26,8 +30,12 @@ export interface Database {
         Returns: Json
       }
     }
-    Enums: Record<never, never>
-    CompositeTypes: Record<never, never>
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
@@ -725,6 +733,70 @@ export interface Database {
           },
         ]
       }
+      problem_report: {
+        Row: {
+          app_version: string | null
+          area: string
+          created_at: string
+          description: string
+          id: string
+          issue_number: number | null
+          issue_url: string | null
+          member_id: string | null
+          ref: string
+          send_error: string | null
+          sent_at: string | null
+          team_id: string | null
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          app_version?: string | null
+          area: string
+          created_at?: string
+          description: string
+          id?: string
+          issue_number?: number | null
+          issue_url?: string | null
+          member_id?: string | null
+          ref?: string
+          send_error?: string | null
+          sent_at?: string | null
+          team_id?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          app_version?: string | null
+          area?: string
+          created_at?: string
+          description?: string
+          id?: string
+          issue_number?: number | null
+          issue_url?: string | null
+          member_id?: string | null
+          ref?: string
+          send_error?: string | null
+          sent_at?: string | null
+          team_id?: string | null
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "problem_report_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "member"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "problem_report_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       push_outbox: {
         Row: {
           body: string
@@ -853,6 +925,9 @@ export interface Database {
         Row: {
           account_name: string | null
           account_number: string | null
+          background_credit: string | null
+          background_link: string | null
+          background_url: string | null
           bank_name: string | null
           branch_code: string | null
           created_at: string
@@ -860,9 +935,11 @@ export interface Database {
           giphy_enabled: boolean
           giphy_rating: string
           id: string
+          max_share_percent: number | null
           monthly_cap_cents: number
           name: string
           pay_reference_prefix: string | null
+          per_target_weekly_limit: number | null
           rulebook: string | null
           season_auto: boolean
           season_key: string | null
@@ -874,6 +951,9 @@ export interface Database {
         Insert: {
           account_name?: string | null
           account_number?: string | null
+          background_credit?: string | null
+          background_link?: string | null
+          background_url?: string | null
           bank_name?: string | null
           branch_code?: string | null
           created_at?: string
@@ -881,9 +961,11 @@ export interface Database {
           giphy_enabled?: boolean
           giphy_rating?: string
           id?: string
+          max_share_percent?: number | null
           monthly_cap_cents?: number
           name: string
           pay_reference_prefix?: string | null
+          per_target_weekly_limit?: number | null
           rulebook?: string | null
           season_auto?: boolean
           season_key?: string | null
@@ -894,6 +976,9 @@ export interface Database {
         Update: {
           account_name?: string | null
           account_number?: string | null
+          background_credit?: string | null
+          background_link?: string | null
+          background_url?: string | null
           bank_name?: string | null
           branch_code?: string | null
           created_at?: string
@@ -901,9 +986,11 @@ export interface Database {
           giphy_enabled?: boolean
           giphy_rating?: string
           id?: string
+          max_share_percent?: number | null
           monthly_cap_cents?: number
           name?: string
           pay_reference_prefix?: string | null
+          per_target_weekly_limit?: number | null
           rulebook?: string | null
           season_auto?: boolean
           season_key?: string | null
@@ -1067,6 +1154,15 @@ export interface Database {
         Args: { p_kind: string; p_reason: string; p_target_id: string }
         Returns: string
       }
+      report_problem: {
+        Args: {
+          p_app_version?: string
+          p_area: string
+          p_description: string
+          p_user_agent?: string
+        }
+        Returns: string
+      }
       resolve_report: {
         Args: { p_report_id: string; p_resolution: string }
         Returns: undefined
@@ -1101,6 +1197,10 @@ export interface Database {
         Returns: undefined
       }
       set_discreet_push: { Args: { p_on: boolean }; Returns: undefined }
+      set_fair_play: {
+        Args: { p_share: number; p_weekly: number }
+        Returns: undefined
+      }
       set_fine_proof: {
         Args: { p_fine_id: string; p_kind: string; p_ref: string }
         Returns: undefined
@@ -1134,6 +1234,10 @@ export interface Database {
       set_rulebook: { Args: { p_text: string }; Returns: undefined }
       set_share_paid: {
         Args: { p_fine_id: string; p_member_id: string; p_paid: boolean }
+        Returns: undefined
+      }
+      set_team_background: {
+        Args: { p_credit: string; p_link: string; p_url: string }
         Returns: undefined
       }
       set_team_look: {
@@ -1190,7 +1294,9 @@ export interface Database {
       member_role: "member" | "treasurer" | "admin"
       split_mode: "each" | "split"
     }
-    CompositeTypes: Record<never, never>
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
 }
 

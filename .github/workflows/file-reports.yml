@@ -1,0 +1,38 @@
+name: File problem reports as issues
+
+# Reports are written to a table; this turns them into tickets. Every fifteen
+# minutes rather than five: a bug report is not urgent in the way a PIN is, and
+# the tracker is nicer to read when a burst arrives together.
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: file-reports
+  cancel-in-progress: false
+
+jobs:
+  file:
+    runs-on: ubuntu-latest
+    steps:
+      - name: File anything waiting
+        env:
+          FUNCTIONS_URL: ${{ secrets.SUPABASE_FUNCTIONS_URL }}
+          CRON_SECRET: ${{ secrets.REPORTS_CRON_SECRET }}
+        run: |
+          if [ -z "$FUNCTIONS_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::SUPABASE_FUNCTIONS_URL or REPORTS_CRON_SECRET is not set."
+            exit 1
+          fi
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -H 'Content-Type: application/json' \
+            "$FUNCTIONS_URL/file-reports" -d '{}')
+          echo "HTTP $code"
+          cat /tmp/out.json
+          echo

@@ -3,9 +3,10 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SoundService } from '../core/sound.service';
 import { FinesService } from '../core/fines.service';
+import { BackgroundPicker } from './background-picker/background-picker';
 import { SupabaseService } from '../core/supabase.service';
 import {
-  Season, Team, TeamService, Theme, effectiveSeason,
+  Photo, Season, Team, TeamService, Theme, effectiveSeason,
 } from '../core/team.service';
 
 /** The six animals and their notes, from docs/design/Themes.dc.html. */
@@ -22,7 +23,7 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
 @Component({
   selector: 'app-themes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, BackgroundPicker],
   template: `
     <main class="screen">
       <a class="back" routerLink="/team">&larr; Team settings</a>
@@ -114,6 +115,22 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
 
         <!-- CG-6: the key, a test, and the rating. The key is write-only: the
              server never hands it back, so the box always starts empty. -->
+        @if (isAdmin()) {
+          <section>
+            <h2>Background</h2>
+            <app-background-picker
+              [photos]="photos()"
+              [searching]="searchingPhotos()"
+              [chosen]="chosenPhoto()"
+              [currentCredit]="team()?.background_credit ?? null"
+              [currentLink]="team()?.background_link ?? null"
+              (searched)="findPhotos($event)"
+              (picked)="usePhoto($event)"
+              (cleared)="usePhoto(null)"
+            />
+          </section>
+        }
+
         <section>
           <h2>Giphy</h2>
           <div class="toggle">
@@ -226,6 +243,32 @@ export class Themes {
   readonly isAdmin = signal(false);
   readonly mode = signal<'dark' | 'light'>('dark');
   readonly loading = signal(true);
+  protected readonly photos = signal<Photo[]>([]);
+  protected readonly searchingPhotos = signal(false);
+  protected readonly chosenPhoto = signal<Photo | null>(null);
+
+  protected async findPhotos(q: string): Promise<void> {
+    this.searchingPhotos.set(true);
+    try {
+      this.photos.set(await this.teams.searchPhotos(q));
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not reach Pexels.');
+    } finally {
+      this.searchingPhotos.set(false);
+    }
+  }
+
+  protected async usePhoto(photo: Photo | null): Promise<void> {
+    try {
+      await this.teams.setBackground(photo);
+      this.chosenPhoto.set(photo);
+      this.teams.applyBackground(photo?.url ?? null);
+      this.team.set(await this.teams.team());
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not set the background.');
+    }
+  }
+
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly testing = signal(false);

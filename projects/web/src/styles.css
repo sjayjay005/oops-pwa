@@ -50,6 +50,22 @@ body {
   background-image: var(--pattern, none);
   background-attachment: fixed;
 }
+
+/* A team photograph replaces the woven pattern. The scrim is not decoration:
+   NFR-10 asks for readable contrast and a photograph underneath text cannot
+   promise any. The wash is drawn in the theme's own background colour, so it
+   darkens a dark theme and lightens a light one, and the photo survives as
+   texture rather than taking the page over. */
+:root { --bg-scrim: color-mix(in srgb, var(--bg) 82%, transparent); }
+
+:root[data-photo='on'] body {
+  background-image:
+    linear-gradient(var(--bg-scrim), var(--bg-scrim)),
+    var(--photo);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
 :root { --mark: color-mix(in srgb, var(--ink) 4%, transparent); }
 
 /* Zebra: the stripes of the wordmark. */
