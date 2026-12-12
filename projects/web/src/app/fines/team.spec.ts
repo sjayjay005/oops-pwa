@@ -158,6 +158,50 @@ describe('Team screen: house style', () => {
     expect(closeButton()?.disabled).toBe(false);
   });
 
+  function why(): string {
+    return (
+      (fixture.nativeElement as HTMLElement).querySelector('#closewhy')?.textContent?.trim() ?? ''
+    );
+  }
+
+  it('says why the button is dead instead of just being dead', () => {
+    expect(why()).toContain('Type Work');
+
+    typeName('nonsense');
+    expect(why()).toContain('not the name yet');
+    expect(why()).toContain('Work');
+  });
+
+  it('calls out a capitals-only mismatch on its own', () => {
+    // A phone keyboard capitalises the first letter, so this is the mistake
+    // people actually make, and the one most infuriating to not be told.
+    typeName('work');
+    expect(why()).toContain('capitals');
+
+    typeName('WORK');
+    expect(why()).toContain('capitals');
+  });
+
+  it('confirms when it matches, so the button being live is explained too', () => {
+    typeName('Work');
+    expect(why()).toContain('matches');
+  });
+
+  it('stops the phone keyboard capitalising the confirmation', () => {
+    const box = (fixture.nativeElement as HTMLElement).querySelector('#confirmname');
+    expect(box?.getAttribute('autocapitalize')).toBe('off');
+    expect(box?.getAttribute('autocorrect')).toBe('off');
+  });
+
+  it('does not treat an empty box as matching an unnamed team', async () => {
+    // team() null plus an empty box must not accidentally compare equal.
+    stored = team({ name: '' });
+    const again = TestBed.createComponent(TeamScreen);
+    await settle(again);
+    const btn = (again.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.wreck');
+    expect(btn?.disabled).toBe(true);
+  });
+
   it('closes only once the name matches, and not before', async () => {
     typeName('Work');
     closeButton()?.click();
