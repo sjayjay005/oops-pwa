@@ -10,7 +10,7 @@ import { FinesService } from '../core/fines.service';
 
 /** The screen loads over several awaits; one pass is not enough to see it. */
 async function settle(f: ComponentFixture<TeamScreen>): Promise<void> {
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 10; i += 1) {
     f.detectChanges();
     await f.whenStable();
   }
@@ -50,9 +50,13 @@ describe('Team screen: house style', () => {
   let fixture: ComponentFixture<TeamScreen>;
   let setFairPlay: ReturnType<typeof vi.fn>;
   let stored: Record<string, unknown>;
+  let blockers: string[];
+  let closeTeam: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     stored = team();
+    blockers = [];
+    closeTeam = vi.fn(() => Promise.resolve());
     setFairPlay = vi.fn((weekly: number | null, share: number | null) => {
       stored = team({ per_target_weekly_limit: weekly, max_share_percent: share });
       return Promise.resolve();
@@ -60,6 +64,11 @@ describe('Team screen: house style', () => {
 
     const teams = {
       team: () => Promise.resolve(stored),
+      closeBlockers: () => Promise.resolve(blockers),
+      closeTeam,
+      meetingRoll: () => Promise.resolve([]),
+      setRsvp: () => Promise.resolve(),
+      markAttendance: () => Promise.resolve(),
       allMembers: () => Promise.resolve([]),
       nextMeeting: () => Promise.resolve(null),
       setFairPlay,
@@ -122,6 +131,50 @@ describe('Team screen: house style', () => {
       (again.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.switch button'),
     ).filter((b) => b.getAttribute('aria-checked') === 'true');
     expect(on.map((b) => b.textContent?.trim())).toEqual(['Mates']);
+  });
+
+  function closeButton(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.wreck');
+  }
+
+  function typeName(value: string): void {
+    const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#confirmname');
+    if (!box) throw new Error('no confirm box');
+    box.value = value;
+    box.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  it('will not close the team until the name is typed exactly', () => {
+    expect(closeButton()?.disabled).toBe(true);
+
+    typeName('wor');
+    expect(closeButton()?.disabled).toBe(true);
+
+    typeName('work');
+    expect(closeButton()?.disabled, 'wrong case must not pass').toBe(true);
+
+    typeName('Work');
+    expect(closeButton()?.disabled).toBe(false);
+  });
+
+  it('closes only once the name matches, and not before', async () => {
+    typeName('Work');
+    closeButton()?.click();
+    await settle(fixture);
+
+    expect(closeTeam).toHaveBeenCalledWith('Work');
+  });
+
+  it('offers no way to close while anyone else is still active', async () => {
+    blockers = ['Thabo', 'Mo'];
+    const again = TestBed.createComponent(TeamScreen);
+    await settle(again);
+
+    const host = again.nativeElement as HTMLElement;
+    expect(host.querySelector('.wreck')).toBeNull();
+    expect(host.textContent).toContain('Thabo, Mo');
+    expect(host.textContent).toContain('Pause everyone else');
   });
 
   it('puts the switch back if the save is refused', async () => {

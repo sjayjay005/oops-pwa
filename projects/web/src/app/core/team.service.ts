@@ -479,6 +479,17 @@ export class TeamService {
     if (error) throw error;
   }
 
+  async closeBlockers(): Promise<string[]> {
+    const { data, error } = await this.db.rpc('team_close_blockers');
+    if (error) throw error;
+    return (data ?? []).map((r) => r.display_name);
+  }
+
+  async closeTeam(typedName: string): Promise<void> {
+    const { error } = await this.db.rpc('close_team', { p_typed_name: typedName });
+    if (error) throw error;
+  }
+
   async setRsvp(meetingId: string, answer: RsvpAnswer): Promise<void> {
     const { error } = await this.db.rpc('set_rsvp', {
       p_meeting_id: meetingId,

@@ -990,6 +990,8 @@ export type Database = {
           bank_name: string | null
           branch_code: string | null
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           discreet_push: boolean
           fine_sound: string
           giphy_enabled: boolean
@@ -1021,6 +1023,8 @@ export type Database = {
           bank_name?: string | null
           branch_code?: string | null
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           discreet_push?: boolean
           fine_sound?: string
           giphy_enabled?: boolean
@@ -1051,6 +1055,8 @@ export type Database = {
           bank_name?: string | null
           branch_code?: string | null
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           discreet_push?: boolean
           fine_sound?: string
           giphy_enabled?: boolean
@@ -1073,6 +1079,13 @@ export type Database = {
           theme?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "team_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "member"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "team_season_key_fkey"
             columns: ["season_key"]
@@ -1174,6 +1187,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      close_team: { Args: { p_typed_name: string }; Returns: undefined }
       complete_meeting: { Args: { p_meeting_id: string }; Returns: undefined }
       create_team: {
         Args: { p_display_name: string; p_team_name: string }
@@ -1362,6 +1376,12 @@ export type Database = {
           p_theme?: string
         }
         Returns: undefined
+      }
+      team_close_blockers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          display_name: string
+        }[]
       }
       team_for_code: {
         Args: { p_code: string }
