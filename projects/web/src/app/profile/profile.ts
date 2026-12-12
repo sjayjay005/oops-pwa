@@ -6,6 +6,7 @@ import { SoundService } from '../core/sound.service';
 import { SupabaseService } from '../core/supabase.service';
 import { PushService } from '../core/push.service';
 import { Membership, TeamService } from '../core/team.service';
+import { toE164Display } from '../core/phone';
 
 /** Mug shot, name, email and the member's own settings. PR-1 to PR-8. */
 @Component({
@@ -60,7 +61,7 @@ import { Membership, TeamService } from '../core/team.service';
                  [(ngModel)]="email" [disabled]="busy()" />
           <p class="hint">Optional. Used for certificates and payment confirmations.</p>
 
-          <label>Phone</label>
+          <p class="field-label">Phone</p>
           <p class="fixed">{{ phone() ?? 'unknown' }}</p>
           <p class="hint">This is how you sign in. An admin changes it.</p>
 
@@ -190,6 +191,7 @@ import { Membership, TeamService } from '../core/team.service';
     </main>
   `,
   styles: `
+    .field-label { display: block; font-weight: 600; margin: 0 0 6px; }
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     h1 { margin: 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     h2 { margin: 0 0 8px; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
@@ -286,11 +288,11 @@ export class Profile {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const session = await this.supabase.session();
       const raw = session?.user.phone;
-      this.phone.set(raw ? (raw.startsWith('+') ? raw : `+${raw}`) : null);
+      this.phone.set(toE164Display(raw));
 
       const { data } = await this.supabase.client
         .from('member')
@@ -320,8 +322,9 @@ export class Profile {
     return `No. ${digits}`;
   }
 
-  async pickMug(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
+  async pickMug(event: Event): Promise<void> {
+    const input = event.target instanceof HTMLInputElement ? event.target : null;
+    const file = input?.files?.[0];
     if (!file || !this.teamId || !this.memberId) return;
     this.uploading.set(true);
     this.error.set(null);
@@ -336,11 +339,11 @@ export class Profile {
       this.sound.nope();
     } finally {
       this.uploading.set(false);
-      (event.target as HTMLInputElement).value = '';
+      if (event.target instanceof HTMLInputElement) event.target.value = '';
     }
   }
 
-  async clearMug() {
+  async clearMug(): Promise<void> {
     if (!this.memberId) return;
     this.uploading.set(true);
     try {
@@ -354,7 +357,7 @@ export class Profile {
     }
   }
 
-  async save() {
+  async save(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     this.message.set(null);
@@ -370,7 +373,7 @@ export class Profile {
     }
   }
 
-  async switchTo(teamId: string) {
+  async switchTo(teamId: string): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -386,7 +389,7 @@ export class Profile {
     }
   }
 
-  async startAnother() {
+  async startAnother(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -401,7 +404,7 @@ export class Profile {
     }
   }
 
-  async togglePaused() {
+  async togglePaused(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -415,7 +418,7 @@ export class Profile {
     }
   }
 
-  async downloadData() {
+  async downloadData(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -436,7 +439,7 @@ export class Profile {
   }
 
   /** Two taps, because leaving cancels fines and cannot be undone. */
-  async confirmLeave() {
+  async confirmLeave(): Promise<void> {
     if (!this.leaving()) {
       this.leaving.set(true);
       setTimeout(() => this.leaving.set(false), 5000);
@@ -461,7 +464,7 @@ export class Profile {
       : 'Only about fines you are involved in. Never the whole team.';
   }
 
-  async togglePush() {
+  async togglePush(): Promise<void> {
     this.error.set(null);
     this.message.set(null);
     if (this.push.enabled()) {
@@ -476,19 +479,19 @@ export class Profile {
     else this.error.set('Could not turn them on.');
   }
 
-  toggleMode() {
+  toggleMode(): void {
     const next = this.mode() === 'dark' ? 'light' : 'dark';
     this.mode.set(next);
     this.teams_.applyMode(next);
   }
 
-  async signOut() {
+  async signOut(): Promise<void> {
     await this.supabase.signOut();
     await this.router.navigate(['/']);
   }
 
   private msg(e: unknown): string {
-    if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
+    if (e && typeof e === 'object' && 'message' in e) return String((e).message);
     return 'Something went wrong.';
   }
 }

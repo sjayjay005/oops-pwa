@@ -108,7 +108,7 @@ export class PhoneField {
   readonly hint = computed(() => `${this.country().name} · a leading zero is dropped for you`);
 
   /** Lets a parent force the message out when a submit is attempted. */
-  markTouched() {
+  markTouched(): void {
     this.touched.set(true);
   }
 }

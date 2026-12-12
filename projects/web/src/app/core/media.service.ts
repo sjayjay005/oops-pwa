@@ -4,7 +4,18 @@ import { SupabaseService } from './supabase.service';
 /** Both buckets are private (EV-7), so every read is a short-lived signed link. */
 const SIGNED_SECONDS = 60 * 10;
 
-export type ProofKind = 'photo' | 'video' | 'gif';
+export const PROOF_KINDS = ['photo', 'video', 'gif'] as const;
+
+function proofKindOf(mimeType: string): ProofKind {
+  if (mimeType.startsWith('video/')) return 'video';
+  if (mimeType === 'image/gif') return 'gif';
+  return 'photo';
+}
+export type ProofKind = (typeof PROOF_KINDS)[number];
+
+export function isProofKind(value: string | null): value is ProofKind {
+  return value !== null && PROOF_KINDS.some((k) => k === value);
+}
 
 @Injectable({ providedIn: 'root' })
 export class MediaService {
@@ -52,11 +63,7 @@ export class MediaService {
 
   /** EV-1/EV-2: one piece of proof per fine, under the team's folder. */
   async uploadProof(teamId: string, fineId: string, file: File): Promise<{ path: string; kind: ProofKind }> {
-    const kind: ProofKind = file.type.startsWith('video/')
-      ? 'video'
-      : file.type === 'image/gif'
-        ? 'gif'
-        : 'photo';
+    const kind = proofKindOf(file.type);
     const ext = this.extensionFor(file, kind === 'video' ? 'mp4' : 'jpg');
     const path = `${teamId}/${fineId}/proof.${ext}`;
     const { error } = await this.storage.from('proof').upload(path, file, {

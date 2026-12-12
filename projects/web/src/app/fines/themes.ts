@@ -5,7 +5,7 @@ import { SoundService } from '../core/sound.service';
 import { FinesService } from '../core/fines.service';
 import { SupabaseService } from '../core/supabase.service';
 import {
-  Season, THEMES, Team, TeamService, Theme, effectiveSeason,
+  Season, Team, TeamService, Theme, effectiveSeason,
 } from '../core/team.service';
 
 /** The six animals and their notes, from docs/design/Themes.dc.html. */
@@ -238,7 +238,7 @@ export class Themes {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const [team, seasons, me] = await Promise.all([
         this.teams.team(),
@@ -260,26 +260,26 @@ export class Themes {
     return effectiveSeason(this.team(), this.seasons());
   }
 
-  async pickAnimal(theme: Theme) {
+  async pickAnimal(theme: Theme): Promise<void> {
     await this.save({ theme }, () => this.teams.applyTheme(theme));
   }
 
-  async pickSeason(key: string | null) {
+  async pickSeason(key: string | null): Promise<void> {
     await this.save(
       key === null ? { clearSeason: true } : { seasonKey: key },
       () => this.teams.applySeason(this.season()),
     );
   }
 
-  async toggleAuto() {
+  async toggleAuto(): Promise<void> {
     await this.save({ seasonAuto: !this.team()?.season_auto });
   }
 
-  async toggleSound() {
+  async toggleSound(): Promise<void> {
     await this.save({ soundOn: !this.team()?.sound_on });
   }
 
-  async saveGiphy() {
+  async saveGiphy(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     this.testResult.set(null);
@@ -298,7 +298,7 @@ export class Themes {
   }
 
   /** CG-6: prove the key works, by asking the proxy for trending. */
-  async testGiphy() {
+  async testGiphy(): Promise<void> {
     this.testing.set(true);
     this.testResult.set(null);
     this.error.set(null);
@@ -316,14 +316,14 @@ export class Themes {
   }
 
   /** Each member's own, so it never touches the team row. */
-  toggleMode() {
+  toggleMode(): void {
     const next = this.mode() === 'dark' ? 'light' : 'dark';
     this.mode.set(next);
     this.teams.applyMode(next);
     this.sound.tap();
   }
 
-  private async save(patch: Parameters<TeamService['setLook']>[0], after?: () => void) {
+  private async save(patch: Parameters<TeamService['setLook']>[0], after?: () => void): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -342,7 +342,7 @@ export class Themes {
   }
 
   private msg(e: unknown): string {
-    if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
+    if (e && typeof e === 'object' && 'message' in e) return String((e).message);
     return 'Something went wrong.';
   }
 }

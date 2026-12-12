@@ -94,7 +94,7 @@ import { TeamService } from '../core/team.service';
           }
 
           <!-- EV-1/EV-2: proof is optional; the reason stays mandatory. -->
-          <label>Proof</label>
+          <p class="field-label">Proof</p>
           <div class="proof">
             <label class="file">
               {{ proofFile ? 'Change' : 'Add a photo or video' }}
@@ -130,6 +130,7 @@ import { TeamService } from '../core/team.service';
     </main>
   `,
   styles: `
+    .field-label { display: block; font-weight: 600; margin: 0 0 6px; }
 
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     .back:hover { color: var(--ink); }
@@ -206,7 +207,19 @@ export class Issue {
     void this.load();
   }
 
-  private async load() {
+  private async attachProof(fineId: string): Promise<void> {
+    if (!this.proofFile) return;
+    try {
+      const team = await this.teams.team();
+      if (!team) return;
+      const { path, kind } = await this.media.uploadProof(team.id, fineId, this.proofFile);
+      await this.media.setFineProof(fineId, kind, path);
+    } catch {
+      this.error.set('The fine was issued, but the proof did not upload.');
+    }
+  }
+
+  private async load(): Promise<void> {
     try {
       const [me, members, types, commons, team, memberships] = await Promise.all([
         this.supabase.currentMember(),
@@ -248,22 +261,23 @@ export class Issue {
     return Math.floor((this.selectedType()?.max_cents ?? 0) / 100);
   }
 
-  async pickProof(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+  async pickProof(event: Event): Promise<void> {
+    const input = event.target instanceof HTMLInputElement ? event.target : null;
+    const file = input?.files?.[0] ?? null;
     if (file && (await this.media.videoTooLong(file))) {
       this.error.set('That video is longer than 30 seconds.');
-      (event.target as HTMLInputElement).value = '';
+      if (event.target instanceof HTMLInputElement) event.target.value = '';
       return;
     }
     this.error.set(null);
     this.proofFile = file;
   }
 
-  clearProof() {
+  clearProof(): void {
     this.proofFile = null;
   }
 
-  toggle(id: string) {
+  toggle(id: string): void {
     const next = new Set(this.picked());
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -271,13 +285,13 @@ export class Issue {
     this.sound.tap();
   }
 
-  useCommon(c: CommonFine) {
+  useCommon(c: CommonFine): void {
     this.typeId = c.fine_type_id;
     this.reason = c.reason;
     this.sound.tap();
   }
 
-  async submit() {
+  async submit(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -286,24 +300,14 @@ export class Issue {
         memberIds: [...this.picked()],
         reason: this.reason,
         split: this.picked().size > 1 ? this.split : 'each',
-        amountCents: this.customAmount() && this.amountRands != null
+        amountCents: this.customAmount() && this.amountRands !== null && this.amountRands !== undefined
           ? Math.round(this.amountRands * 100)
           : null,
       });
       // Proof is uploaded after the fine exists: its id is part of the path,
       // and a fine without proof is still a fine, so a failure here must not
       // lose the fine itself.
-      if (this.proofFile) {
-        try {
-          const team = await this.teams.team();
-          if (team) {
-            const { path, kind } = await this.media.uploadProof(team.id, id, this.proofFile);
-            await this.media.setFineProof(id, kind, path);
-          }
-        } catch {
-          this.error.set('The fine was issued, but the proof did not upload.');
-        }
-      }
+      await this.attachProof(id);
       this.sound.issued();
       await this.router.navigate(['/fine', id]);
     } catch (e) {

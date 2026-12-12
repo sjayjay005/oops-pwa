@@ -49,7 +49,8 @@ export class InstallService {
     // ever work.
     addEventListener('beforeinstallprompt', (e: Event) => {
       e.preventDefault();
-      this.deferred = e as BeforeInstallPromptEvent;
+      if (!isInstallPromptEvent(e)) return;
+      this.deferred = e;
       this.canPrompt.set(true);
       this.considerNagging();
     });
@@ -137,7 +138,7 @@ export class InstallService {
 
   private static isStandalone(): boolean {
     // `navigator.standalone` is the iOS-only answer and is not in the DOM types.
-    const iosStandalone = (navigator as { standalone?: boolean }).standalone === true;
+    const iosStandalone = 'standalone' in navigator && navigator.standalone === true;
     return matchMedia('(display-mode: standalone)').matches || iosStandalone;
   }
 
@@ -179,8 +180,11 @@ export class InstallService {
   }
 }
 
-/** Not in the DOM types: Chrome-only, and still behind no standard. */
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function isInstallPromptEvent(e: Event): e is BeforeInstallPromptEvent {
+  return 'prompt' in e && 'userChoice' in e;
 }

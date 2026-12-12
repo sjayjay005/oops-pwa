@@ -167,6 +167,20 @@ weeks.
 
 ## 4. Dumb components
 
+Data flows one way down and events one way up, and that is the whole contract:
+
+```
+implementations  --- input ------->  ui-feature  --- input ------->  ui-core
+                 <-- output -------              <-- output -------
+```
+
+**A parent talks to a child through inputs. A child talks to its parent by
+emitting an event.** A dumb component never reaches sideways to a sibling,
+never reaches down into a grandchild, and never reaches up except by emitting.
+It does not know who is listening, which is what makes it reusable: the same
+`oops-ui-fine-card` sits in the feed, in a detail screen and in a spec, and
+each caller decides what `seconded` means.
+
 A component in `ui-core` or `ui-feature` obeys all five:
 
 1. **Inputs in, outputs out.** `input()`, `input.required()`, `model()`,
@@ -384,6 +398,28 @@ export class Feed {
 ```
 
 Routes point here. Routes never point at `ui-feature`.
+
+### A feature may have its own services folder
+
+```
+libs/implementations/feed/
+  feed.ts  feed.html  feed.scss  feed.spec.ts
+  services/
+    feed.facade.ts
+    feed.facade.spec.ts
+```
+
+**More than seven injected services in one class is the signal.** At that point
+the class is coordinating rather than doing, and the related dependencies
+should be grouped behind a facade in this feature's `services/` folder, with
+the component injecting the facade instead.
+
+A facade belongs to one feature. It is not a shared bag of helpers, and it does
+not reach into another feature's folder. If two features want the same thing,
+it belongs in `data-access` or `infrastructure`, not in a facade.
+
+This is enforced: `oops/max-injected-services` in `eslint.config.js`, a local
+rule in `tools/eslint/oops-rules.js`.
 
 ---
 
@@ -624,7 +660,8 @@ rules: {
 | `infrastructure` equivalents | none as a layer. No `Logger` class and no redaction anywhere; **17** raw `console.*` calls in `supabase/functions` (app code has none); **8** direct `localStorage` accesses across 3 services, each with its own try/catch |
 | `bff/` directory | does not exist; the backend is Supabase Edge Functions |
 | `strict` + `noUncheckedIndexedAccess` | **on, and the project compiles clean** — turned on with this document, which surfaced 8 real unchecked-index bugs, all fixed |
-| ESLint config | none, so **§3, §10 and the §11 lint rules are unenforced** |
+| ESLint config | **installed and passing.** `npx ng lint` runs in CI and locally; the rules in §3, §11 and the facade limit are enforced |
+| Comments | **not enforced.** No lint rule bans them; §10 is honour-system |
 
 So this document describes the target, not the present. The stance:
 

@@ -106,7 +106,7 @@ export class Stats {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const [me, tab, feed, entries] = await Promise.all([
         this.supabase.currentMember(),
@@ -125,25 +125,25 @@ export class Stats {
     }
   }
 
-  collected() {
+  collected(): number {
     return this.entries().filter((e) => e.direction === 'in').reduce((n, e) => n + e.amount_cents, 0);
   }
 
-  spent() {
+  spent(): number {
     return this.entries().filter((e) => e.direction === 'out').reduce((n, e) => n + e.amount_cents, 0);
   }
 
   /** What the ledger says is actually there, not what people owe. */
-  balance() {
+  balance(): number {
     return this.collected() - this.spent();
   }
 
-  outstanding() {
+  outstanding(): number {
     return this.tab().reduce((n, r) => n + r.owed_cents, 0);
   }
 
   /** Highest total of valid fines, settled or not -- the Most Wanted award. */
-  wanted() {
+  wanted(): TabRow[] {
     return [...this.tab()]
       .sort((a, b) => b.owed_cents + b.paid_cents - (a.owed_cents + a.paid_cents))
       .filter((r) => r.owed_cents + r.paid_cents > 0)
@@ -154,26 +154,26 @@ export class Stats {
    * Fines that actually counted. A voided or buried one is not a fine against
    * anybody, so it does not belong in their record.
    */
-  mine() {
+  mine(): Fine[] {
     const me = this.myId();
     return this.feed().filter(
       (f) => f.fine_offender.some((o) => o.member?.id === me) && countsAgainstYou(f),
     );
   }
 
-  myOwed() {
+  myOwed(): number {
     return this.tab().find((r) => r.member_id === this.myId())?.owed_cents ?? 0;
   }
 
-  myPaid() {
+  myPaid(): number {
     return this.tab().find((r) => r.member_id === this.myId())?.paid_cents ?? 0;
   }
 
-  issued() {
+  issued(): number {
     return this.feed().filter((f) => f.issuer?.id === this.myId()).length;
   }
 
-  seconded() {
+  seconded(): number {
     const me = this.myId();
     return this.feed().filter((f) => f.fine_second.some((s) => s.member_id === me)).length;
   }

@@ -7,7 +7,7 @@ import { functionError } from './fines.service';
  * person as "Edge Function returned a non-2xx status code".
  */
 describe('functionError', () => {
-  function withBody(body: unknown, status = 409) {
+  function withBody(body: unknown, status = 409): { message: string; context: Response; } {
     return {
       message: 'Edge Function returned a non-2xx status code',
       context: { status, json: async () => body } as unknown as Response,

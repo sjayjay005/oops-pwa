@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { ProofKind, isProofKind } from './media.service';
 import { SupabaseService } from './supabase.service';
 
 export type FineState =
@@ -62,23 +63,86 @@ const FINE_SELECT = `
  * real response off error.context. Without unwrapping it, a function that
  * carefully explains itself is reduced to a status code nobody can act on.
  */
+function gifsFrom(payload: unknown): Gif[] {
+  if (typeof payload !== 'object' || payload === null || !('gifs' in payload)) return [];
+  const gifs: unknown = payload.gifs;
+  return Array.isArray(gifs) ? gifs.filter(isGif) : [];
+}
+
+function isGif(value: unknown): value is Gif {
+  if (typeof value !== 'object' || value === null) return false;
+  const fields = ['id', 'title', 'preview', 'url'] as const;
+  return fields.every((f) => f in value && typeof Reflect.get(value, f) === 'string');
+}
+
 export async function functionError(error: unknown): Promise<string> {
-  const ctx = (error as { context?: Response }).context;
-  if (ctx && typeof ctx.json === 'function') {
-    try {
-      const body = (await ctx.json()) as { error?: string };
-      if (body?.error) return body.error;
-    } catch {
-      // Not JSON, or the body was already read. Fall back to the status.
-    }
-    if (typeof ctx.status === 'number') return `The server returned ${ctx.status}.`;
+  const ctx = contextOf(error);
+  if (ctx) {
+    const fromBody = await errorFromBody(ctx);
+    if (fromBody) return fromBody;
+    if (hasStatus(ctx)) return `The server returned ${ctx.status}.`;
   }
   return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+interface WithJson {
+  json: () => Promise<unknown>;
+}
+
+interface WithStatus {
+  status: number;
+}
+
+function hasJson(value: object): value is WithJson {
+  return 'json' in value && typeof value.json === 'function';
+}
+
+function hasStatus(value: object): value is WithStatus {
+  return 'status' in value && typeof value.status === 'number';
+}
+
+function contextOf(error: unknown): object | null {
+  if (typeof error !== 'object' || error === null || !('context' in error)) return null;
+  const ctx: unknown = error.context;
+  return typeof ctx === 'object' && ctx !== null ? ctx : null;
+}
+
+async function errorFromBody(ctx: object): Promise<string | null> {
+  if (!hasJson(ctx)) return null;
+  try {
+    const body: unknown = await ctx.json();
+    if (typeof body === 'object' && body !== null && 'error' in body) {
+      const message: unknown = body.error;
+      if (typeof message === 'string' && message) return message;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 /** Cents to rands. Whole rands lose the decimals, because R5 reads better than R5.00. */
 export function rands(cents: number): string {
   return cents % 100 === 0 ? `R${cents / 100}` : `R${(cents / 100).toFixed(2)}`;
+}
+
+const DISPUTE_OUTCOMES = ['upheld', 'overturned'] as const;
+type DisputeOutcome = (typeof DISPUTE_OUTCOMES)[number];
+
+function isDisputeOutcome(value: string | null): value is DisputeOutcome {
+  return value !== null && DISPUTE_OUTCOMES.some((o) => o === value);
+}
+
+function withOutcome<T extends { outcome: string | null }>(
+  row: T,
+): Omit<T, 'outcome'> & { outcome: DisputeOutcome | null } {
+  return { ...row, outcome: isDisputeOutcome(row.outcome) ? row.outcome : null };
+}
+
+function withProofKind<T extends { proof_kind: string | null }>(
+  row: T,
+): Omit<T, 'proof_kind'> & { proof_kind: ProofKind | null } {
+  return { ...row, proof_kind: isProofKind(row.proof_kind) ? row.proof_kind : null };
 }
 
 export interface TabRow {
@@ -157,13 +221,13 @@ export class FinesService {
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) throw error;
-    return (data ?? []) as unknown as Fine[];
+    return (data ?? []).map(withProofKind);
   }
 
   async fine(id: string): Promise<Fine | null> {
     const { data, error } = await this.db.from('fine').select(FINE_SELECT).eq('id', id).maybeSingle();
     if (error) throw error;
-    return (data as unknown as Fine) ?? null;
+    return data === null ? null : withProofKind(data);
   }
 
   async members(): Promise<Member[]> {
@@ -211,7 +275,7 @@ export class FinesService {
       p_amount_cents: args.amountCents ?? null,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   }
 
   /** member_tab is a security_invoker view, so RLS already limits it to the team. */
@@ -221,7 +285,19 @@ export class FinesService {
       .select('member_id, display_name, unpaid_count, owed_cents, paid_cents')
       .order('owed_cents', { ascending: false });
     if (error) throw error;
-    return (data ?? []) as TabRow[];
+    return (data ?? []).flatMap((r) =>
+      r.member_id === null || r.display_name === null
+        ? []
+        : [
+            {
+              member_id: r.member_id,
+              display_name: r.display_name,
+              unpaid_count: r.unpaid_count ?? 0,
+              owed_cents: r.owed_cents ?? 0,
+              paid_cents: r.paid_cents ?? 0,
+            },
+          ],
+    );
   }
 
   /** Everything one person still owes. !inner so the fine-state filter applies. */
@@ -234,7 +310,7 @@ export class FinesService {
       .in('fine.state', ['valid', 'upheld', 'payment_pending'])
       .order('created_at', { referencedTable: 'fine', ascending: false });
     if (error) throw error;
-    return (data ?? []) as unknown as Share[];
+    return data ?? [];
   }
 
   async setSharePaid(fineId: string, memberId: string, paid: boolean): Promise<void> {
@@ -253,7 +329,7 @@ export class FinesService {
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) throw error;
-    return (data ?? []) as unknown as Dispute[];
+    return (data ?? []).map(withOutcome);
   }
 
   async raiseDispute(fineId: string, reason: string): Promise<string> {
@@ -262,7 +338,7 @@ export class FinesService {
       p_reason: reason,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   }
 
   async voteOnDispute(fineId: string, uphold: boolean): Promise<void> {
@@ -280,7 +356,7 @@ export class FinesService {
       .eq('fine_id', fineId)
       .order('created_at', { ascending: true });
     if (error) throw error;
-    return (data ?? []) as unknown as Comment[];
+    return data ?? [];
   }
 
   async addComment(fineId: string, body: string | null, gifUrl: string | null): Promise<string> {
@@ -290,7 +366,7 @@ export class FinesService {
       p_gif_url: gifUrl,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   }
 
   async deleteComment(id: string): Promise<void> {
@@ -303,11 +379,13 @@ export class FinesService {
    * on the server (CG-7), and the caller's token decides whose quota is spent.
    */
   async searchGifs(q: string): Promise<Gif[]> {
-    const { data, error } = await this.supabase.client.functions.invoke('giphy', {
+    const response = await this.supabase.client.functions.invoke<unknown>('giphy', {
       body: { q, limit: 24 },
     });
+    const data: unknown = response.data;
+    const error: unknown = response.error;
     if (error) throw new Error(await functionError(error));
-    return ((data as { gifs?: Gif[] })?.gifs ?? []) as Gif[];
+    return gifsFrom(data);
   }
 
   async setFineTypeAmounts(
@@ -325,7 +403,7 @@ export class FinesService {
       p_id: id, p_fine_type_id: fineTypeId, p_reason: reason, p_sort: 0,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   }
 
   async deleteCommonFine(id: string): Promise<void> {

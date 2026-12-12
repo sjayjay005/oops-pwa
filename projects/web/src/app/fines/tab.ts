@@ -124,7 +124,7 @@ export class TabScreen {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const [me, rows] = await Promise.all([this.supabase.currentMember(), this.fines.tab()]);
       this.myId.set(me?.id ?? null);
@@ -141,7 +141,7 @@ export class TabScreen {
     return this.rows().reduce((sum, r) => sum + r.owed_cents, 0);
   }
 
-  async toggle(r: TabRow) {
+  async toggle(r: TabRow): Promise<void> {
     if (this.open() === r.member_id) {
       this.open.set(null);
       return;
@@ -155,7 +155,7 @@ export class TabScreen {
     }
   }
 
-  async settle(s: Share) {
+  async settle(s: Share): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -177,7 +177,7 @@ export class TabScreen {
   }
 
   private msg(e: unknown): string {
-    if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
+    if (e && typeof e === 'object' && 'message' in e) return String((e).message);
     return 'Something went wrong.';
   }
 }

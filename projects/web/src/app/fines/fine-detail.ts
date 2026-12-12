@@ -7,6 +7,7 @@ import { MediaService } from '../core/media.service';
 import { ShareService } from '../core/share.service';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
+import { shareLabelFor } from '../core/phone';
 
 /** One fine, and the button that makes it count. */
 @Component({
@@ -344,11 +345,11 @@ export class FineDetail implements OnInit {
    * a required input there throws NG0950 -- which it did on every single fine,
    * because issuing one navigates straight here.
    */
-  ngOnInit() {
+  ngOnInit(): void {
     void this.load();
   }
 
-  private async load() {
+  private async load(): Promise<void> {
     try {
       const [me, f, comments, team] = await Promise.all([
         this.supabase.currentMember(),
@@ -406,7 +407,7 @@ export class FineDetail implements OnInit {
     return Date.now() - validated < 48 * 3_600_000;
   }
 
-  async dispute() {
+  async dispute(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -428,7 +429,7 @@ export class FineDetail implements OnInit {
     return c.member?.id === this.myId() || this.isAdmin();
   }
 
-  async comment() {
+  async comment(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -446,7 +447,7 @@ export class FineDetail implements OnInit {
     }
   }
 
-  async removeComment(c: Comment) {
+  async removeComment(c: Comment): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -460,14 +461,14 @@ export class FineDetail implements OnInit {
     }
   }
 
-  togglePicker() {
+  togglePicker(): void {
     const next = !this.picking();
     this.picking.set(next);
     // Open on trending, which is what an empty search returns.
     if (next && this.gifs().length === 0) void this.searchGifs();
   }
 
-  async searchGifs() {
+  async searchGifs(): Promise<void> {
     this.searching.set(true);
     this.error.set(null);
     try {
@@ -479,7 +480,7 @@ export class FineDetail implements OnInit {
     }
   }
 
-  choose(g: Gif) {
+  choose(g: Gif): void {
     this.pickedGif.set(g);
     this.picking.set(false);
     this.sound.tap();
@@ -491,7 +492,7 @@ export class FineDetail implements OnInit {
     return !!f?.proof_ref && (f.issuer?.id === this.myId() || this.isAdmin());
   }
 
-  async dropProof() {
+  async dropProof(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -509,18 +510,18 @@ export class FineDetail implements OnInit {
    * RM-5: never proof, never what anybody owes, never a dispute in progress.
    * Only a valid fine, its reason and its amount.
    */
-  async shareFine() {
+  async shareFine(): Promise<void> {
     const f = this.fine();
     if (!f) return;
     const who = f.fine_offender.map((o) => o.member?.display_name ?? 'someone').join(' and ');
     const how = await this.sharer.share(
       `${who} copped ${this.money(f.amount_cents)} on Oops — "${f.reason}" — and it was seconded.`,
     );
-    this.shareLabel.set(how === 'copied' ? 'Link copied' : how === 'failed' ? 'Could not share' : 'Share this one');
+    this.shareLabel.set(shareLabelFor(how));
     if (how === 'copied') setTimeout(() => this.shareLabel.set('Share this one'), 2500);
   }
 
-  async doVoid() {
+  async doVoid(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -536,7 +537,7 @@ export class FineDetail implements OnInit {
     }
   }
 
-  async restore() {
+  async restore(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -566,7 +567,7 @@ export class FineDetail implements OnInit {
     return `${Math.max(1, Math.floor(ms / 60_000))} min left`;
   }
 
-  async second() {
+  async second(): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {

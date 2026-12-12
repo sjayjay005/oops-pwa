@@ -43,6 +43,12 @@ export const COUNTRIES: Country[] = [
 
 export const DEFAULT_COUNTRY: Country = SOUTH_AFRICA;
 
+function groupsFor(length: number): number[] {
+  if (length === 9) return [2, 3, 4];
+  if (length === 10) return [3, 3, 4];
+  return [3, 4];
+}
+
 export function countryFor(code: string): Country {
   return COUNTRIES.find((c) => c.code === code) ?? DEFAULT_COUNTRY;
 }
@@ -72,7 +78,7 @@ export function formatE164(e164: string): string {
   const country = COUNTRIES.find((c) => e164.startsWith(c.code));
   if (!country) return e164;
   const national = e164.slice(country.code.length);
-  const groups = national.length === 9 ? [2, 3, 4] : national.length === 10 ? [3, 3, 4] : [3, 4];
+  const groups = groupsFor(national.length);
   const out: string[] = [];
   let i = 0;
   for (const g of groups) {
@@ -108,4 +114,15 @@ export function phoneError(dial: string, input: string): string | null {
 
 export function isValidPhone(dial: string, input: string): boolean {
   return phoneError(dial, input) === null;
+}
+
+export function shareLabelFor(how: string, idle = 'Share this one'): string {
+  if (how === 'copied') return 'Link copied';
+  if (how === 'failed') return 'Could not share';
+  return idle;
+}
+
+export function toE164Display(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  return raw.startsWith('+') ? raw : `+${raw}`;
 }

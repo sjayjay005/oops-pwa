@@ -11,6 +11,9 @@ The short version, so there is no excuse for getting it wrong:
   `name.spec.ts`. No inline templates. No inline styles. SCSS, not CSS.
 - **Dumb components** (`ui-core`, `ui-feature`) take inputs and emit outputs.
   They inject no services, await nothing, and navigate nowhere.
+- **Data down, events up.** A parent talks to a child through inputs; a child
+  talks to its parent by emitting an output. Never sideways to a sibling,
+  never down past a child, never up except by emitting.
 - **`data-access` holds calls and only calls.** The base URL never leaves that
   layer; callers pass parameters, never URLs.
 - **`infrastructure` holds the plumbing** — JWT, logging, interceptors,
@@ -64,6 +67,14 @@ The short version, so there is no excuse for getting it wrong:
   table returns 200 before trusting any 401.
 - **curl ignores CORS.** A passing curl says nothing about whether a browser
   can call the endpoint.
+
+## Linting
+
+`npx ng lint` must pass. It enforces: no `any`, no `as`, no `!`, no `enum`,
+explicit return types on exported functions, cyclomatic **complexity 10**,
+max depth 3, max 4 params, no nested ternaries, and **at most 7 injected
+services per class** — past that, group them behind a facade in the feature's
+`services/` folder (`tools/eslint/oops-rules.js`).
 
 ## Testing
 

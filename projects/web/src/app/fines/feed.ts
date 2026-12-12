@@ -6,6 +6,7 @@ import { buried, inPlay, needsSecondFrom } from '../core/buckets';
 import { SoundService } from '../core/sound.service';
 import { TeamService } from '../core/team.service';
 import { FormsModule } from '@angular/forms';
+import { toE164Display } from '../core/phone';
 
 /** The feed: every fine on the team, newest first. */
 @Component({
@@ -194,11 +195,11 @@ export class Feed {
     void this.load();
   }
 
-  async load() {
+  async load(): Promise<void> {
     try {
       const session = await this.supabase.session();
       const raw = session?.user.phone;
-      this.phone.set(raw ? (raw.startsWith('+') ? raw : `+${raw}`) : null);
+      this.phone.set(toE164Display(raw));
 
       const me = await this.supabase.currentMember();
       this.member.set(me);
@@ -229,7 +230,9 @@ export class Feed {
 
   shown(): Fine[] {
     const v = this.view();
-    return v === 'action' ? this.needsMe() : v === 'live' ? this.live() : this.graveyard();
+    if (v === 'action') return this.needsMe();
+    if (v === 'live') return this.live();
+    return this.graveyard();
   }
 
   emptyLine(): string {
@@ -271,7 +274,7 @@ export class Feed {
     return `${Math.max(1, Math.floor(ms / 60_000))} min left`;
   }
 
-  async startTeam() {
+  async startTeam(): Promise<void> {
     this.starting.set(true);
     this.error.set(null);
     try {
@@ -287,7 +290,7 @@ export class Feed {
     }
   }
 
-  async signOut() {
+  async signOut(): Promise<void> {
     await this.supabase.signOut();
     await this.router.navigate(['/']);
   }
