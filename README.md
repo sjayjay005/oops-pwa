@@ -155,6 +155,7 @@ GitHub Actions runs these workflows:
 | `send-push.yml` | Every 5 minutes | Sends queued push notifications |
 | `file-reports.yml` | Every 15 minutes | Files problem reports as issues |
 | `keep-awake.yml` | Daily | Keeps the free-tier Supabase project from pausing |
+| `ai-fix.yml` | Hourly, or run by hand | Lets a coding agent attempt one triaged bug and opens a pull request for review |
 
 ## Configuration
 
@@ -232,6 +233,44 @@ To set it up:
    so that `.github/workflows/file-reports.yml` can call the function.
 
 Reports stay in the table until the tracker is configured.
+
+### AI fix
+
+`.github/workflows/ai-fix.yml` takes one triaged bug from the tracker, lets a
+coding agent ([aider](https://aider.chat)) attempt a fix, and opens a pull
+request. It never merges anything. The Tests workflow runs on the pull request
+and a person reviews it.
+
+To use it on a bug:
+
+1. Write what is wrong and how to reproduce it in the tracker issue, as a
+   comment or in the description. The agent sees only that text, so leave out
+   names, phone numbers and fine reasons.
+2. Add the `ai-fix` label. The next hourly run picks up the oldest labelled
+   issue. To start at once, run the workflow by hand with the issue number.
+3. The issue is relabelled `ai-pr-open` with a link to the pull request, or
+   `ai-no-fix` with a link to the run.
+
+Merging the pull request closes the tracker issue.
+
+To set it up:
+
+1. Create an [OpenRouter](https://openrouter.ai) account and an API key. Free
+   models need no payment details, and are limited to a small number of
+   requests a day.
+2. Make a fine-grained token with **Issues: read and write** on the tracker
+   repository, and **Contents: read and write** and **Pull requests: read and
+   write** on this one.
+3. Add both as repository secrets, `OPENROUTER_API_KEY` and `AI_FIX_TOKEN`.
+
+Until both secrets exist the workflow does nothing.
+
+The model is `openrouter/openrouter/free`, which lets OpenRouter choose among
+its free models. To use another, set the repository variable `AI_FIX_MODEL` to
+any model name aider accepts.
+
+Two limits are enforced and not left to the model: a run that changes anything
+under `.github/`, or edits an existing migration, is not pushed.
 
 ## Documentation
 
