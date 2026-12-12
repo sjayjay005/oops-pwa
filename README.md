@@ -30,6 +30,7 @@ It is open source under the MIT licence and built to run on free tiers.
 - [Project layout](#project-layout)
 - [Deployment](#deployment)
 - [Configuration](#configuration)
+- [Running the drains from the database](#running-the-drains-from-the-database)
 - [Documentation](#documentation)
 - [Project status](#project-status)
 - [Contributing](#contributing)
@@ -233,6 +234,47 @@ To set it up:
    so that `.github/workflows/file-reports.yml` can call the function.
 
 Reports stay in the table until the tracker is configured.
+
+## Running the drains from the database
+
+`send-push` and `file-reports` are scheduled by pg_cron inside Postgres
+(`0060`), not only by GitHub Actions. GitHub delays newly added crons and skips
+`*/5` schedules on free runners, so a notification could sit unsent for hours.
+pg_cron runs on the minute.
+
+The database needs the same shared secrets the functions check. They live in
+Supabase Vault, never in a migration — this repository is public. Until they
+are installed the jobs do nothing, quietly and on purpose.
+
+Run this once, in your own terminal, so no secret passes through anything else:
+
+```sh
+PUSH=$(openssl rand -hex 32)
+REPORTS=$(openssl rand -hex 32)
+
+npx supabase secrets set PUSH_CRON_SECRET="$PUSH" --yes
+npx supabase secrets set REPORTS_CRON_SECRET="$REPORTS" --yes
+
+cat <<SQL
+-- paste into the Supabase SQL editor
+select vault.create_secret('https://elrqzxrkosvgndeajogx.functions.supabase.co', 'functions_url');
+select vault.create_secret('$PUSH', 'push_cron_secret');
+select vault.create_secret('$REPORTS', 'reports_cron_secret');
+SQL
+```
+
+Then put the same two values in the repository secrets, so the GitHub
+workflows keep working as a second way in:
+`PUSH_CRON_SECRET` and `REPORTS_CRON_SECRET` at
+Settings → Secrets and variables → Actions.
+
+To check the schedule is alive:
+
+```sql
+select jobname, schedule, active from cron.job;
+select jobname, status, start_time from cron.job_run_details
+ order by start_time desc limit 10;
+```
 
 ### AI fix
 
