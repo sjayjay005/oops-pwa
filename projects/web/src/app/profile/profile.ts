@@ -196,7 +196,7 @@ import { ProblemDraft, ReportProblem } from './report-problem/report-problem';
         <button class="out" type="button" (click)="signOut()">Sign out</button>
       }
 
-      @if (message()) { <p class="ok">{{ message() }}</p> }
+      @if (message()) { <p class="ok" role="status">{{ message() }}</p> }
       @if (error()) { <p class="note" role="alert">{{ error() }}</p> }
     </main>
   `,
@@ -234,7 +234,9 @@ import { ProblemDraft, ReportProblem } from './report-problem/report-problem';
     .file { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center;
       cursor: pointer; background: var(--acc); color: var(--on);
       font: 600 15px var(--font-display); }
-    .file input { display: none; }
+    .file input { position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap; }
+    .file:focus-within { outline: 3px solid var(--hot); outline-offset: 2px; }
     .shotacts button { min-height: 44px; padding: 0 16px; cursor: pointer; background: none;
       border: 1.5px solid var(--line); color: var(--ink); font: 600 15px var(--font-display); }
 
@@ -493,8 +495,12 @@ export class Profile {
     this.error.set(null);
     this.message.set(null);
     if (this.push.enabled()) {
-      await this.push.disable();
-      this.message.set('Notifications off.');
+      try {
+        await this.push.disable();
+        this.message.set('Notifications off.');
+      } catch (e) {
+        this.error.set(e instanceof Error ? e.message : 'Could not turn notifications off.');
+      }
       return;
     }
     const how = await this.push.enable();

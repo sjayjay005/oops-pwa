@@ -16,6 +16,11 @@ import { shareLabelFor } from '../core/phone';
   imports: [RouterLink, FormsModule],
   template: `
     <main class="screen">
+      @if (proofFailed()) {
+        <p class="note" role="alert">
+          The fine was issued, but the proof did not upload. Try attaching it again below.
+        </p>
+      }
       <a class="back" routerLink="/home">&larr; Feed</a>
 
       @if (loading()) {
@@ -345,7 +350,13 @@ export class FineDetail implements OnInit {
    * a required input there throws NG0950 -- which it did on every single fine,
    * because issuing one navigates straight here.
    */
+  protected readonly proofFailed = signal(false);
+
   ngOnInit(): void {
+    const nav: unknown = history.state;
+    this.proofFailed.set(
+      typeof nav === 'object' && nav !== null && 'proofFailed' in nav && nav.proofFailed === true,
+    );
     void this.load();
   }
 

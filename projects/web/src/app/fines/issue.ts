@@ -160,7 +160,9 @@ import { TeamService } from '../core/team.service';
     .proof .file { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center;
       cursor: pointer; background: none; border: 1.5px solid var(--line); color: var(--ink);
       font: 600 14px var(--font-display); text-transform: none; letter-spacing: 0; }
-    .proof .file input { display: none; }
+    .proof .file input { position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip-path: inset(50%); white-space: nowrap; }
+    .proof .file:focus-within { outline: 3px solid var(--hot); outline-offset: 2px; }
     .pname { font-size: 13px; color: var(--mut); max-width: 16ch; overflow: hidden;
       text-overflow: ellipsis; white-space: nowrap; }
     .proof button { min-height: 44px; padding: 0 12px; cursor: pointer; background: none;
@@ -207,15 +209,22 @@ export class Issue {
     void this.load();
   }
 
-  private async attachProof(fineId: string): Promise<void> {
-    if (!this.proofFile) return;
+  /**
+   * Returns whether the proof made it. The caller navigates away immediately
+   * after, so setting an error signal here would show a message on a component
+   * about to be destroyed -- the person would land on the fine, see no proof,
+   * and have been told nothing.
+   */
+  private async attachProof(fineId: string): Promise<boolean> {
+    if (!this.proofFile) return true;
     try {
       const team = await this.teams.team();
-      if (!team) return;
+      if (!team) return false;
       const { path, kind } = await this.media.uploadProof(team.id, fineId, this.proofFile);
       await this.media.setFineProof(fineId, kind, path);
+      return true;
     } catch {
-      this.error.set('The fine was issued, but the proof did not upload.');
+      return false;
     }
   }
 
@@ -307,9 +316,11 @@ export class Issue {
       // Proof is uploaded after the fine exists: its id is part of the path,
       // and a fine without proof is still a fine, so a failure here must not
       // lose the fine itself.
-      await this.attachProof(id);
+      const proofLanded = await this.attachProof(id);
       this.sound.issued();
-      await this.router.navigate(['/fine', id]);
+      await this.router.navigate(['/fine', id], {
+        state: proofLanded ? {} : { proofFailed: true },
+      });
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not issue the fine.');
       this.sound.nope();

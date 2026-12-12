@@ -293,7 +293,7 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
         </section>
       }
 
-      @if (message()) { <p class="ok">{{ message() }}</p> }
+      @if (message()) { <p class="ok" role="status">{{ message() }}</p> }
       @if (error()) { <p class="note" role="alert">{{ error() }}</p> }
     </main>
   `,

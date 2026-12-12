@@ -86,7 +86,10 @@ export class PushService {
         // Tell the server first: if unsubscribing succeeds and the delete does
         // not, the row lingers and every later send fails against a dead
         // endpoint until the push service reports it gone.
-        await this.supabase.client.rpc('delete_push_subscription', { p_endpoint: sub.endpoint });
+        const { error } = await this.supabase.client.rpc('delete_push_subscription', {
+          p_endpoint: sub.endpoint,
+        });
+        if (error) throw error;
         await sub.unsubscribe();
       }
       this.enabled.set(false);
