@@ -1,0 +1,64 @@
+# Oops — working agreement
+
+**[ARCHITECTURE.md](./ARCHITECTURE.md) is binding. Read it before writing code.**
+It defines the layer structure (`libs/types`, `data-access`, `ui-core`,
+`ui-feature`, `implementations`, and the `bff/`), the `oops-ui-` /
+`oops-implementations-` selector prefixes, and the four-file rule.
+
+The short version, so there is no excuse for getting it wrong:
+
+- **Four files per component**: `name.ts`, `name.html`, `name.scss`,
+  `name.spec.ts`. No inline templates. No inline styles. SCSS, not CSS.
+- **Dumb components** (`ui-core`, `ui-feature`) take inputs and emit outputs.
+  They inject no services, await nothing, and navigate nowhere.
+- **`data-access` holds calls and only calls.** The base URL never leaves that
+  layer; callers pass parameters, never URLs.
+- **`implementations` orchestrates.** It is the only layer that knows both
+  where data comes from and what the screen looks like. Routes point here.
+
+## Project rules that predate the architecture and still hold
+
+- **No secrets, phone numbers, bank details or employer names in the repo.**
+  The service role key must never reach the repo or a browser bundle.
+- **No paid services.** Everything runs on free tiers except SMS, which the
+  owner pays Africa's Talking for directly.
+- **Ask before anything destructive** — dropping tables, deleting branches,
+  resetting the database. Applying a migration to production needs explicit
+  consent each time.
+- **Small commits, clear messages. Update README.md as setup changes.**
+- **Open a fresh branch for follow-up work.** Pushing to a branch whose PR is
+  already merged strands the commits; it has happened three times here.
+
+## Database conventions
+
+- Migrations live in `supabase/migrations/NNNN_name.sql`, applied in order.
+- **Every revoke goes in its own migration, separate from the create.** This
+  project's auto-grant re-grants `EXECUTE` after a migration's DDL, so a
+  revoke sitting beside its `create function` is silently undone. `0008` →
+  `0009` is the scar; `projects/web/src/app/core/migrations.spec.ts` guards it.
+- **Membership lookups must name the team**: `where user_id = auth.uid() and
+  active and team_id = private.my_team_id()`. A bare `limit 1` picks an
+  arbitrary team for anyone on two, which shipped once as fines filed against
+  the wrong group. Also guarded in `migrations.spec.ts`.
+
+## Verifying against the live database
+
+- PostgREST returns **404 for a parameter-shape mismatch**, not "no such
+  function" — probe RPCs with their real argument shapes or the result means
+  nothing.
+- A revoke shows up as **401 with Postgres code `42501`**. A bare 401 can also
+  mean no credentials were sent, so **calibrate**: confirm a known-readable
+  table returns 200 before trusting any 401.
+- **curl ignores CORS.** A passing curl says nothing about whether a browser
+  can call the endpoint.
+
+## Testing
+
+- Vitest via `@angular/build:unit-test`. **Not Jest**, despite the name people
+  reach for. `npm test -- --watch=false`.
+- Tests run in `.github/workflows/ci.yml` on every PR and in the Cloudflare
+  build command, where a failure blocks the deploy.
+- **A regression test must be seen to fail against the bug it describes.**
+  Reintroduce the fault, watch it go red, then fix it. A test asserting
+  "doesn't throw" against async code passes with the bug still present — that
+  has already happened here once.

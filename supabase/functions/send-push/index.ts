@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
   // one invocation open until it times out.
   const { data: rows, error } = await admin
     .from('push_outbox')
-    .select('id, member_id, title, body, url')
+    .select('id, member_id, user_id, title, body, url')
     .is('sent_at', null)
     .order('created_at')
     .limit(50);
@@ -61,10 +61,13 @@ Deno.serve(async (req) => {
   let gone = 0;
 
   for (const row of rows) {
+    // Every device belonging to the person, not to the membership. Someone on
+    // two teams has one phone, and a notification from either team has to
+    // reach it (0035).
     const { data: subs } = await admin
       .from('push_subscription')
       .select('id, endpoint, p256dh, auth')
-      .eq('member_id', row.member_id);
+      .eq('user_id', row.user_id);
 
     if (!subs?.length) {
       // Nothing to send to. Mark it done rather than retry it forever.

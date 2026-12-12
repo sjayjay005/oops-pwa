@@ -2,11 +2,13 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { SupabaseService } from './core/supabase.service';
+import { InstallPrompt } from './core/install-prompt';
+import { InstallService } from './core/install.service';
 import { PushService } from './core/push.service';
 import { UpdateService } from './core/update.service';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, InstallPrompt],
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './app.css',
@@ -17,6 +19,7 @@ export class App {
   private readonly supabase = inject(SupabaseService);
   private readonly push = inject(PushService);
   private readonly updates = inject(UpdateService);
+  private readonly install = inject(InstallService);
 
   readonly showNav = signal(false);
   /** Team is an admin's screen, so only an admin is offered the way in. */
@@ -24,6 +27,7 @@ export class App {
 
   constructor() {
     this.updates.start();
+    this.install.start();
     void this.check(this.router.url);
     // A notification names a fine; tapping it should land there, not on Home.
     this.push.listenForTaps((url) => void this.router.navigateByUrl(url));
