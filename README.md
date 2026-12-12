@@ -31,6 +31,7 @@ It is open source under the MIT licence and built to run on free tiers.
 - [Deployment](#deployment)
 - [Configuration](#configuration)
 - [Running the drains from the database](#running-the-drains-from-the-database)
+- [AI fix](#ai-fix)
 - [Documentation](#documentation)
 - [Project status](#project-status)
 - [Contributing](#contributing)
@@ -276,7 +277,7 @@ select jobname, status, start_time from cron.job_run_details
  order by start_time desc limit 10;
 ```
 
-### AI fix
+## AI fix
 
 `.github/workflows/ai-fix.yml` takes one triaged bug from the tracker, lets a
 coding agent ([aider](https://aider.chat)) attempt a fix, and opens a pull
