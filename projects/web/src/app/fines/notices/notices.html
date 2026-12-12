@@ -1,0 +1,41 @@
+@if (latest.length > 0) {
+  <section class="awards">
+    <h2>{{ latestLabel }}</h2>
+    <ul>
+      @for (r of latest; track r.id) {
+        <li>
+          <span class="title">{{ titles[r.award] }}</span>
+          <span class="who">{{ r.who }}</span>
+          <span class="stat">{{ figure(r) }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<section class="notices">
+  <h2>Notices</h2>
+
+  @if (canPost()) {
+    <label class="sr-only" for="notice">Say something to the team</label>
+    <textarea id="notice" name="notice" rows="2" [(ngModel)]="draft" [disabled]="busy()"
+              placeholder="Meeting moved to Thursday"></textarea>
+    <button type="button" class="go" (click)="send()" [disabled]="busy() || !draft.trim()">
+      Tell the team
+    </button>
+    <p class="hint">Everyone gets a notification. Fines and comments never do.</p>
+  }
+
+  @if (notices().length === 0) {
+    <p class="hint">Nothing yet.</p>
+  } @else {
+    <ul class="list">
+      @for (n of notices(); track n.id) {
+        <li>
+          <p class="body">{{ n.body }}</p>
+          <p class="by">{{ n.author }}</p>
+        </li>
+      }
+    </ul>
+  }
+</section>
