@@ -565,6 +565,59 @@ export type Database = {
           },
         ]
       }
+      meeting_rsvp: {
+        Row: {
+          answer: string
+          answered_at: string
+          attended: boolean | null
+          marked_at: string | null
+          marked_by: string | null
+          meeting_id: string
+          member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          answered_at?: string
+          attended?: boolean | null
+          marked_at?: string | null
+          marked_by?: string | null
+          meeting_id: string
+          member_id: string
+        }
+        Update: {
+          answer?: string
+          answered_at?: string
+          attended?: boolean | null
+          marked_at?: string | null
+          marked_by?: string | null
+          meeting_id?: string
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_rsvp_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "member"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_rsvp_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "meeting"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_rsvp_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "member"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member: {
         Row: {
           active: boolean
@@ -1150,6 +1203,19 @@ export type Database = {
         Returns: string
       }
       leave_team: { Args: Record<PropertyKey, never>; Returns: undefined }
+      mark_attendance: {
+        Args: { p_attended: boolean; p_meeting_id: string; p_member_id: string }
+        Returns: undefined
+      }
+      meeting_roll: {
+        Args: { p_meeting_id: string }
+        Returns: {
+          answer: string
+          attended: boolean
+          display_name: string
+          member_id: string
+        }[]
+      }
       my_teams: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1272,6 +1338,10 @@ export type Database = {
       set_my_paused: { Args: { p_paused: boolean }; Returns: undefined }
       set_pay_link: {
         Args: { p_proxy: string; p_url: string }
+        Returns: undefined
+      }
+      set_rsvp: {
+        Args: { p_answer: string; p_meeting_id: string }
         Returns: undefined
       }
       set_rulebook: { Args: { p_text: string }; Returns: undefined }

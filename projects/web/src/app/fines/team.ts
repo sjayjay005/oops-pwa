@@ -5,9 +5,10 @@ import { RouterLink } from '@angular/router';
 import { CommonFine, FineType, FinesService, Member } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
 import { ShareService } from '../core/share.service';
-import { Meeting, THEMES, Team, TeamService, Theme } from '../core/team.service';
+import { Meeting, RollRow, RsvpAnswer, THEMES, Team, TeamService, Theme } from '../core/team.service';
 import { HouseStyle, houseStyleOf, presetFor } from '../core/house-style';
 import { payLinkError } from '../core/pay-link';
+import { Rsvp } from './rsvp/rsvp';
 import { SupabaseService } from '../core/supabase.service';
 import { PhoneField } from '../core/phone-field';
 import { DEFAULT_COUNTRY, isValidPhone, toE164, shareLabelFor } from '../core/phone';
@@ -18,7 +19,7 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
 @Component({
   selector: 'app-team',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, PhoneField],
+  imports: [DatePipe, FormsModule, RouterLink, PhoneField, Rsvp],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
@@ -245,6 +246,17 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
             For a team whose business has no place on a work lock screen.
           </p>
 
+          @if (meeting(); as m) {
+            <app-rsvp
+              [roll]="roll()"
+              [mine]="myAnswer()"
+              [canMark]="isAdmin()"
+              [busy]="busy()"
+              (answered)="answer($event)"
+              (marked)="mark($event)"
+            />
+          }
+
           <a class="link-row" routerLink="/themes">
             <span>Team theme, season and sounds</span><span aria-hidden="true">&rarr;</span>
           </a>
@@ -378,6 +390,36 @@ export class TeamScreen {
   }
 
   protected readonly joinLabel = signal('Share the link');
+  protected readonly roll = signal<RollRow[]>([]);
+  protected readonly myAnswer = signal<RsvpAnswer | null>(null);
+
+  private async loadRoll(): Promise<void> {
+    const m = this.meeting();
+    if (!m) return;
+    const rows = await this.teams.meetingRoll(m.id);
+    this.roll.set(rows);
+    const me = await this.supabase.currentMember();
+    this.myAnswer.set(rows.find((r) => r.member_id === me?.id)?.answer ?? null);
+  }
+
+  protected async answer(a: RsvpAnswer): Promise<void> {
+    const m = this.meeting();
+    if (!m) return;
+    await this.run(async () => {
+      await this.teams.setRsvp(m.id, a);
+      this.myAnswer.set(a);
+      await this.loadRoll();
+    });
+  }
+
+  protected async mark(e: { memberId: string; attended: boolean }): Promise<void> {
+    const m = this.meeting();
+    if (!m) return;
+    await this.run(async () => {
+      await this.teams.markAttendance(m.id, e.memberId, e.attended);
+      await this.loadRoll();
+    });
+  }
 
   protected payLinkProblem(): string | null {
     return payLinkError(this.payLink);
