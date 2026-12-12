@@ -8,7 +8,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "NG_BUILD_SASS_EMBEDDED=0 ng test",
     "lint": "ng lint",
-    "e2e": "playwright test --config e2e/playwright.config.ts"
+    "e2e": "playwright test --config e2e/playwright.config.ts",
+    "mutation": "stryker run"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -30,6 +31,8 @@
     "@angular/compiler-cli": "^22.3.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^26.6.12",
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",
