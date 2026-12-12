@@ -1,0 +1,39 @@
+<section class="report">
+  <h2>Something not working?</h2>
+
+  @if (reference(); as ref) {
+    <p class="done">
+      Logged as <strong>{{ ref }}</strong>. Quote that if you mention it again.
+    </p>
+  } @else {
+    <p class="hint">
+      Tell us what happened and it becomes a ticket. Your words stay in the app's
+      own database, not on the ticket, so write plainly.
+    </p>
+
+    <label for="area">What were you doing?</label>
+    <select id="area" name="area" [(ngModel)]="area" [disabled]="sending()">
+      @for (a of areas; track a) {
+        <option [value]="a">{{ a }}</option>
+      }
+    </select>
+
+    <label for="what">What went wrong?</label>
+    <textarea
+      id="what"
+      name="what"
+      rows="4"
+      placeholder="I tapped second and it said I was not on a team"
+      [(ngModel)]="description"
+      [disabled]="sending()"
+    ></textarea>
+
+    <button type="button" (click)="send()" [disabled]="sending() || tooShort">
+      {{ sending() ? 'Sending...' : 'Send report' }}
+    </button>
+
+    @if (failure(); as problem) {
+      <p class="note" role="alert">{{ problem }}</p>
+    }
+  }
+</section>

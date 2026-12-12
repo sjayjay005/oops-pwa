@@ -3,6 +3,17 @@ import { functionError } from './fines.service';
 import { SupabaseService } from './supabase.service';
 import { Member } from './fines.service';
 
+export const PROBLEM_AREAS = [
+  'fines',
+  'payments',
+  'notifications',
+  'signing in',
+  'something else',
+] as const;
+export type ProblemArea = (typeof PROBLEM_AREAS)[number];
+
+const APP_VERSION = 'web';
+
 export interface Photo {
   id: string;
   alt: string;
@@ -54,6 +65,8 @@ export interface Team {
   /** Whether a Giphy key exists, without revealing it (CG-5). */
   giphy_enabled: boolean;
   giphy_rating: 'g' | 'pg' | 'pg-13' | 'r';
+  per_target_weekly_limit: number | null;
+  max_share_percent: number | null;
   background_url: string | null;
   background_credit: string | null;
   background_link: string | null;
@@ -143,7 +156,7 @@ export class TeamService {
     const { data, error } = await this.db
       .from('team')
       .select(
-        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
+        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, per_target_weekly_limit, max_share_percent, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
       )
       .maybeSingle();
     if (error) throw error;
@@ -412,6 +425,25 @@ export class TeamService {
       p_link: photo?.link ?? '',
     });
     if (error) throw error;
+  }
+
+  async setFairPlay(weekly: number | null, sharePercent: number | null): Promise<void> {
+    const { error } = await this.db.rpc('set_fair_play', {
+      p_weekly: weekly,
+      p_share: sharePercent,
+    });
+    if (error) throw error;
+  }
+
+  async reportProblem(area: ProblemArea, description: string): Promise<string> {
+    const { data, error } = await this.db.rpc('report_problem', {
+      p_area: area,
+      p_description: description,
+      p_app_version: APP_VERSION,
+      p_user_agent: navigator.userAgent,
+    });
+    if (error) throw error;
+    return data;
   }
 
   async setDiscreetPush(on: boolean): Promise<void> {

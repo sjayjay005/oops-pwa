@@ -187,6 +187,28 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
                  [(ngModel)]="windowHours" [disabled]="busy()" />
           <p class="hint">Unseconded fines are buried once this runs out.</p>
 
+          <fieldset class="fairplay">
+            <legend>House style</legend>
+            <p class="hint">
+              A workplace and a group of mates do not want the same brakes.
+              These two are the team's; reporting and disputes are not
+              negotiable and stay on.
+            </p>
+            <div class="presets">
+              <button type="button" (click)="preset('workplace')" [disabled]="busy()">Workplace</button>
+              <button type="button" (click)="preset('mates')" [disabled]="busy()">Mates</button>
+            </div>
+
+            <label for="weekly">Times one person may fine the same person each week</label>
+            <input id="weekly" name="weekly" type="number" min="1" max="50"
+                   [(ngModel)]="weeklyLimit" [disabled]="busy()" placeholder="off" />
+
+            <label for="share">Most of a month's fines one person may take, as a percentage</label>
+            <input id="share" name="share" type="number" min="10" max="100"
+                   [(ngModel)]="sharePercent" [disabled]="busy()" placeholder="off" />
+            <p class="hint">Leave either empty to turn that limit off.</p>
+          </fieldset>
+
           <label class="check" for="discreet">
             <input id="discreet" name="discreet" type="checkbox"
                    [(ngModel)]="discreetPush" [disabled]="busy()" />
@@ -213,6 +235,9 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
   `,
   styles: `
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
+    .fairplay { border: 1px solid var(--line); padding: 0.7rem; display: flex; flex-direction: column; gap: 0.4rem; }
+    .fairplay legend { font-family: var(--font-display); font-weight: 700; padding: 0 0.3rem; }
+    .presets { display: flex; gap: 0.5rem; }
     .check { display: flex; align-items: center; gap: 0.55rem; cursor: pointer; }
     .check input { width: 1.1rem; height: 1.1rem; accent-color: var(--acc); }
     .back:hover { color: var(--ink); }
@@ -309,9 +334,26 @@ export class TeamScreen {
   teamName = '';
   windowHours = 48;
   discreetPush = false;
+  weeklyLimit: number | null = 2;
+  sharePercent: number | null = 40;
 
   constructor() {
     void this.load();
+  }
+
+  protected preset(kind: 'workplace' | 'mates'): void {
+    if (kind === 'workplace') {
+      this.weeklyLimit = 2;
+      this.sharePercent = 40;
+      return;
+    }
+    this.weeklyLimit = 6;
+    this.sharePercent = null;
+  }
+
+  private asLimit(value: number | null): number | null {
+    const n = Number(value);
+    return value === null || Number.isNaN(n) || n < 1 ? null : n;
   }
 
   private fillSettings(team: Team | null): void {
@@ -325,6 +367,8 @@ export class TeamScreen {
     this.rulebook = team.rulebook ?? '';
     this.windowHours = team.second_window_hours;
     this.discreetPush = team.discreet_push ?? false;
+    this.weeklyLimit = team.per_target_weekly_limit;
+    this.sharePercent = team.max_share_percent;
     this.themeChoice.set(team.theme);
   }
 
@@ -500,6 +544,7 @@ export class TeamScreen {
         windowHours: Number(this.windowHours),
       });
       await this.teams.setDiscreetPush(this.discreetPush);
+      await this.teams.setFairPlay(this.asLimit(this.weeklyLimit), this.asLimit(this.sharePercent));
       this.team.set(await this.teams.team());
       this.message.set('Saved.');
       this.sound.seconded();

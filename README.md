@@ -115,3 +115,44 @@ Two things are enforced rather than trusted:
   someone whose only right is naming the team.
 - **A photo cannot be stored without its photographer**, because the Pexels
   licence requires the credit wherever the photo appears.
+
+## House style: workplace or mates
+
+Two of the fair-play limits are the team's own, under Team -> Settings -> House
+style, with a preset for each kind of room:
+
+| | Workplace | Mates |
+|---|---|---|
+| Times you may fine the same person per week | 2 | 6 |
+| Most of a month's fines one person may take | 40% | off |
+
+Either can be turned off by leaving it empty. The monthly cap is separate and
+was always per-team.
+
+**Reporting content, raising a dispute and the data rights are not
+configurable.** A team that can switch off the way someone says "this has gone
+too far" has removed the thing the other guardrails exist to back up.
+
+## Reporting a problem
+
+Profile -> Something not working? files a report. The words stay in the
+`problem_report` table; the ticket carries only the reference, the area and the
+browser details, because a report written in a hurry names people and quotes
+fines, and a tracker is somewhere else run by somebody else.
+
+Setup, once:
+
+1. Create a **private** repository for the tickets, e.g. `oops-issues`.
+2. Make a fine-grained token with **Issues: read and write** on it.
+3. Tell the function about both:
+
+```
+npx supabase secrets set GITHUB_TOKEN=<token>
+npx supabase secrets set GITHUB_ISSUE_REPO=sjayjay005/oops-issues
+npx supabase secrets set REPORTS_CRON_SECRET=$(openssl rand -hex 32)
+```
+
+4. Add repository secrets `SUPABASE_FUNCTIONS_URL` and `REPORTS_CRON_SECRET`
+   so `.github/workflows/file-reports.yml` can call it.
+
+Reports pile up safely in the table until the tracker is configured.
