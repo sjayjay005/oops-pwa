@@ -936,6 +936,8 @@ export type Database = {
           giphy_enabled: boolean
           giphy_rating: string
           id: string
+          join_code: string | null
+          join_code_expires_at: string | null
           max_share_percent: number | null
           monthly_cap_cents: number
           name: string
@@ -963,6 +965,8 @@ export type Database = {
           giphy_enabled?: boolean
           giphy_rating?: string
           id?: string
+          join_code?: string | null
+          join_code_expires_at?: string | null
           max_share_percent?: number | null
           monthly_cap_cents?: number
           name: string
@@ -989,6 +993,8 @@ export type Database = {
           giphy_enabled?: boolean
           giphy_rating?: string
           id?: string
+          join_code?: string | null
+          join_code_expires_at?: string | null
           max_share_percent?: number | null
           monthly_cap_cents?: number
           name?: string
@@ -1122,6 +1128,10 @@ export type Database = {
         }
         Returns: string
       }
+      join_with_code: {
+        Args: { p_code: string; p_display_name: string }
+        Returns: string
+      }
       leave_team: { Args: Record<PropertyKey, never>; Returns: undefined }
       my_teams: {
         Args: Record<PropertyKey, never>
@@ -1171,6 +1181,14 @@ export type Database = {
         Returns: undefined
       }
       restore_fine: { Args: { p_fine_id: string }; Returns: undefined }
+      revoke_join_code: { Args: Record<PropertyKey, never>; Returns: undefined }
+      rotate_join_code: {
+        Args: { p_days?: number }
+        Returns: {
+          code: string
+          expires_at: string
+        }[]
+      }
       save_push_subscription: {
         Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
         Returns: undefined
@@ -1253,6 +1271,13 @@ export type Database = {
           p_theme?: string
         }
         Returns: undefined
+      }
+      team_for_code: {
+        Args: { p_code: string }
+        Returns: {
+          already_member: boolean
+          team_name: string
+        }[]
       }
       update_my_profile: {
         Args: {

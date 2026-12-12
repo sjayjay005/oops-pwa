@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CommonFine, FineType, FinesService, Member } from '../core/fines.service';
@@ -16,7 +17,7 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
 @Component({
   selector: 'app-team',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, PhoneField],
+  imports: [DatePipe, FormsModule, RouterLink, PhoneField],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
@@ -189,6 +190,28 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
           <p class="hint">Unseconded fines are buried once this runs out.</p>
 
           <fieldset class="fairplay">
+            <legend>Invite link</legend>
+            @if (team()?.join_code; as code) {
+              <p class="joincode">{{ code }}</p>
+              <p class="hint">
+                Anyone with this code can join as a member until
+                {{ team()?.join_code_expires_at | date: 'd MMM' }}. It does not make them an admin.
+              </p>
+              <div class="pair">
+                <button type="button" (click)="shareJoin()" [disabled]="busy()">{{ joinLabel() }}</button>
+                <button type="button" class="ghost" (click)="newCode()" [disabled]="busy()">New code</button>
+                <button type="button" class="ghost" (click)="killCode()" [disabled]="busy()">Turn off</button>
+              </div>
+            } @else {
+              <p class="hint">
+                Make a code and anyone can let themselves in, instead of you typing
+                every number.
+              </p>
+              <button type="button" (click)="newCode()" [disabled]="busy()">Make an invite code</button>
+            }
+          </fieldset>
+
+          <fieldset class="fairplay">
             <legend>House style</legend>
 
             <div class="switch" role="radiogroup" aria-label="House style">
@@ -240,6 +263,8 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
     .fairplay { border: 1.5px solid var(--line); padding: 12px; display: flex;
       flex-direction: column; gap: 10px; }
     .fairplay legend { font: 700 15px var(--font-display); padding: 0 6px; }
+    .joincode { margin: 0; font: 700 clamp(26px,9vw,36px)/1 var(--font-display);
+      letter-spacing: 0.22em; }
     .switch { display: flex; border: 1.5px solid var(--line); }
     .switch button { flex: 1; min-height: 46px; cursor: pointer; border: 0; background: none;
       color: var(--mut); font: 700 15px var(--font-display); letter-spacing: 0.04em; }
@@ -347,6 +372,36 @@ export class TeamScreen {
 
   constructor() {
     void this.load();
+  }
+
+  protected readonly joinLabel = signal('Share the link');
+
+  protected joinLink(): string {
+    return `${location.origin}/join/${this.team()?.join_code ?? ''}`;
+  }
+
+  protected async newCode(): Promise<void> {
+    await this.run(async () => {
+      await this.teams.rotateJoinCode();
+      this.team.set(await this.teams.team());
+      this.message.set('Code ready. Share the link.');
+    });
+  }
+
+  protected async killCode(): Promise<void> {
+    await this.run(async () => {
+      await this.teams.revokeJoinCode();
+      this.team.set(await this.teams.team());
+      this.message.set('That code will not work any more.');
+    });
+  }
+
+  protected async shareJoin(): Promise<void> {
+    const how = await this.sharer.share(
+      `Join ${this.team()?.name ?? 'our team'} on Oops: ${this.joinLink()}`,
+    );
+    this.joinLabel.set(shareLabelFor(how, 'Share the link'));
+    if (how === 'copied') setTimeout(() => this.joinLabel.set('Share the link'), 2500);
   }
 
   protected style(): HouseStyle {
