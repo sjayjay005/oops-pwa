@@ -18,10 +18,18 @@ function json(body: unknown, status: number) {
     status,
     headers: {
       'Content-Type': 'application/json',
-      // The browser calls this directly from the app's origin.
+      // The browser calls this from the app's origin, so the preflight has to
+      // allow every header supabase-js actually sends -- not just the obvious
+      // two. It always adds apikey and x-client-info, and newer versions add
+      // x-supabase-api-version. A preflight that answers 200 while omitting
+      // one of them is rejected by the browser, which then never sends the
+      // real request: the app reports "failed to send", the function logs
+      // nothing, and curl is no help because it ignores CORS entirely.
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'authorization, content-type',
+      'Access-Control-Allow-Headers':
+        'authorization, content-type, apikey, x-client-info, x-supabase-api-version',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Max-Age': '86400',
     },
   });
 }
