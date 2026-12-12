@@ -1,0 +1,9 @@
+.off {
+  margin: 0;
+  padding: 10px calc(var(--pad) + env(safe-area-inset-left));
+  background: var(--hot);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}

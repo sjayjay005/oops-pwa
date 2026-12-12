@@ -45,7 +45,27 @@ export class SupabaseService {
     return data;
   }
 
-  signOut(): Promise<{ error: AuthError | null }> {
-    return this.client.auth.signOut();
+  async signOut(): Promise<{ error: AuthError | null }> {
+    const result = await this.client.auth.signOut();
+    await SupabaseService.forgetCachedData();
+    return result;
+  }
+
+  /**
+   * The service worker caches read responses so the app still shows the tab
+   * and the feed with no signal. Those responses carry names, amounts and the
+   * reasons people were fined, and a shared phone outlives a session, so
+   * signing out has to take them with it.
+   */
+  private static async forgetCachedData(): Promise<void> {
+    if (!('caches' in globalThis)) return;
+    try {
+      const names = await caches.keys();
+      await Promise.all(
+        names.filter((n) => n.includes('ngsw') && n.includes('data')).map((n) => caches.delete(n)),
+      );
+    } catch {
+      // Storage can be unavailable; the session is gone either way.
+    }
   }
 }

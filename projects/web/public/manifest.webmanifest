@@ -56,5 +56,52 @@
   ],
   "description": "Team fines, seconded by your mates.",
   "theme_color": "#000000",
-  "background_color": "#000000"
+  "background_color": "#000000",
+  "id": "/",
+  "orientation": "portrait",
+  "categories": [
+    "social",
+    "productivity"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "Issue a fine",
+      "short_name": "Fine",
+      "description": "Fine someone on your team",
+      "url": "/issue",
+      "icons": [
+        {
+          "src": "icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "The tab",
+      "short_name": "Tab",
+      "description": "Who owes what",
+      "url": "/tab",
+      "icons": [
+        {
+          "src": "icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Feed",
+      "short_name": "Feed",
+      "description": "The latest fines",
+      "url": "/feed",
+      "icons": [
+        {
+          "src": "icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
 }

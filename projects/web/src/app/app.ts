@@ -3,12 +3,13 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { SupabaseService } from './core/supabase.service';
 import { InstallPrompt } from './core/install-prompt';
+import { OfflineBanner } from './core/offline-banner';
 import { InstallService } from './core/install.service';
 import { PushService } from './core/push.service';
 import { UpdateService } from './core/update.service';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, InstallPrompt],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, InstallPrompt, OfflineBanner],
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './app.css',
