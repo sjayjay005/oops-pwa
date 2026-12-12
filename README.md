@@ -30,6 +30,8 @@ npm test
 npm run build
 ```
 
+Pull requests also run the `migrations` job in `.github/workflows/ci.yml`, which applies every file in `supabase/migrations` to an empty local database. To do the same on your machine (needs Docker): `npx supabase db start && npx supabase db reset --no-seed`.
+
 ## Layout
 
 ```

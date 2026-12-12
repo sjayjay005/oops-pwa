@@ -33,3 +33,28 @@ jobs:
       # Built here as well: a type error that the tests happen not to reach
       # would otherwise only surface in Cloudflare's build, after merge.
       - run: npx ng build web --base-href /
+
+  # Every migration, applied in order to an empty local database. The unit
+  # tests read the SQL as text; this is the only place it is actually run
+  # before production. A migration that fails here fails the pull request.
+  migrations:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_CLI: supabase@3.6.0
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start a local database
+        run: npx --yes "$SUPABASE_CLI" db start
+      # Seeding stays off: seed.sql holds placeholders and raises if run as is.
+      - name: Apply every migration from scratch
+        run: npx --yes "$SUPABASE_CLI" db reset --no-seed
+      - name: Check that every migration file was recorded
+        run: |
+          expected=$(ls supabase/migrations/*.sql | wc -l)
+          applied=$(psql "$DB_URL" -At -c 'select count(*) from supabase_migrations.schema_migrations')
+          echo "migration files: $expected, applied: $applied"
+          test "$expected" -eq "$applied"
