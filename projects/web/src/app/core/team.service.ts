@@ -21,19 +21,38 @@ export interface Photo {
   preview: string;
   credit: string;
   link: string;
+  width: number;
+  height: number;
 }
 
-const PHOTO_FIELDS = ['id', 'alt', 'url', 'preview', 'credit', 'link'] as const;
+export interface PhotoResults {
+  photos: Photo[];
+  found: number;
+}
+
+const PHOTO_TEXT_FIELDS = ['id', 'alt', 'url', 'preview', 'credit', 'link'] as const;
+const PHOTO_SIZE_FIELDS = ['width', 'height'] as const;
 
 function isPhoto(value: unknown): value is Photo {
   if (typeof value !== 'object' || value === null) return false;
-  return PHOTO_FIELDS.every((f) => f in value && typeof Reflect.get(value, f) === 'string');
+  const text = PHOTO_TEXT_FIELDS.every(
+    (f) => f in value && typeof Reflect.get(value, f) === 'string',
+  );
+  const sizes = PHOTO_SIZE_FIELDS.every(
+    (f) => f in value && typeof Reflect.get(value, f) === 'number',
+  );
+  return text && sizes;
 }
 
-function photosFrom(payload: unknown): Photo[] {
-  if (typeof payload !== 'object' || payload === null || !('photos' in payload)) return [];
-  const photos: unknown = payload.photos;
-  return Array.isArray(photos) ? photos.filter(isPhoto) : [];
+function photosFrom(payload: unknown): PhotoResults {
+  if (typeof payload !== 'object' || payload === null || !('photos' in payload)) {
+    return { photos: [], found: 0 };
+  }
+  const raw: unknown = payload.photos;
+  const photos = Array.isArray(raw) ? raw.filter(isPhoto) : [];
+  const found =
+    'found' in payload && typeof payload.found === 'number' ? payload.found : photos.length;
+  return { photos, found };
 }
 
 export const THEMES = ['zebra', 'lion', 'leopard', 'elephant', 'rhino', 'buffalo'] as const;
@@ -409,7 +428,7 @@ export class TeamService {
    * rather than a field on update_team: it is admin-gated separately, and a
    * team can want it without touching anything else.
    */
-  async searchPhotos(q: string): Promise<Photo[]> {
+  async searchPhotos(q: string): Promise<PhotoResults> {
     const response = await this.supabase.client.functions.invoke<unknown>('pexels', {
       body: { q },
     });
