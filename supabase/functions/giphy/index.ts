@@ -31,7 +31,14 @@ interface Body {
   limit?: number;
 }
 
-Deno.serve(async (req) => {
+/**
+ * The real work. Wrapped below in a deadline, because a gateway 504 says only
+ * that nothing came back -- not which step never returned, which is the one
+ * thing worth knowing.
+ */
+async function handle(req: Request, stage: (s: string) => void): Promise<Response> {
+  stage('entered');
+
   if (req.method === 'OPTIONS') return json({}, 200);
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
@@ -53,9 +60,11 @@ Deno.serve(async (req) => {
   // no way to tell them apart from the app.
   // No session persistence or token refresh: this client lives for one
   // request, and a background refresh timer keeps the function alive.
+  stage('env read');
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  stage('client made');
 
   // The gateway verifies the JWT's signature before this function runs -- it
   // is deployed without --no-verify-jwt -- so the claims can be read directly.
@@ -71,6 +80,7 @@ Deno.serve(async (req) => {
     return json({ error: 'Your session has expired. Sign in again.' }, 401);
   }
 
+  stage('jwt decoded');
   const { data: me, error: meError } = await admin
     .from('member')
     .select('team_id')
@@ -82,6 +92,7 @@ Deno.serve(async (req) => {
     console.error('member lookup failed:', meError.message);
     return json({ error: 'Could not work out which team you are on' }, 500);
   }
+  stage('member found');
   if (!me) return json({ error: 'You are not on a team' }, 403);
 
   const [{ data: secret }, { data: team }] = await Promise.all([
@@ -89,6 +100,7 @@ Deno.serve(async (req) => {
     admin.from('team').select('giphy_rating').eq('id', me.team_id).maybeSingle(),
   ]);
 
+  stage('secret read');
   const key = secret?.giphy_key;
   if (!key) {
     return json({ error: 'No Giphy key is saved for your team yet. Add one in Team theme.' }, 409);
@@ -117,7 +129,9 @@ Deno.serve(async (req) => {
   const cancel = new AbortController();
   const timer = setTimeout(() => cancel.abort(), 8000);
   try {
+    stage('calling giphy');
     res = await fetch(endpoint, { signal: cancel.signal });
+    stage(`giphy answered ${res.status}`);
   } catch (e) {
     const aborted = e instanceof DOMException && e.name === 'AbortError';
     console.error('giphy unreachable:', aborted ? 'timed out' : e);
@@ -154,5 +168,31 @@ Deno.serve(async (req) => {
     };
   }).filter((g: { url?: string }) => Boolean(g.url));
 
+  stage(`returning ${gifs.length}`);
   return json({ gifs, rating }, 200);
+}
+
+Deno.serve(async (req) => {
+  const t0 = Date.now();
+  let last = 'start';
+  const stage = (s: string) => {
+    last = s;
+    console.log(`giphy: ${s} +${Date.now() - t0}ms`);
+  };
+
+  // Shorter than the gateway's own patience, so the answer comes from here --
+  // naming the step -- rather than arriving as a bare 504.
+  const deadline = new Promise<Response>((resolve) =>
+    setTimeout(() => {
+      console.error(`giphy: timed out after ${last}`);
+      resolve(json({ error: `Giphy search stalled after: ${last}` }, 504));
+    }, 15000),
+  );
+
+  try {
+    return await Promise.race([handle(req, stage), deadline]);
+  } catch (e) {
+    console.error(`giphy: threw after ${last}:`, e instanceof Error ? e.message : e);
+    return json({ error: `Giphy search failed after: ${last}` }, 500);
+  }
 });
