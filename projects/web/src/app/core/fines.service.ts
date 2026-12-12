@@ -54,6 +54,28 @@ const FINE_SELECT = `
   fine_second ( member_id )
 `;
 
+/**
+ * The message a function actually sent.
+ *
+ * supabase-js collapses every non-2xx from an Edge Function into the same
+ * sentence -- "Edge Function returned a non-2xx status code" -- and hangs the
+ * real response off error.context. Without unwrapping it, a function that
+ * carefully explains itself is reduced to a status code nobody can act on.
+ */
+export async function functionError(error: unknown): Promise<string> {
+  const ctx = (error as { context?: Response }).context;
+  if (ctx && typeof ctx.json === 'function') {
+    try {
+      const body = (await ctx.json()) as { error?: string };
+      if (body?.error) return body.error;
+    } catch {
+      // Not JSON, or the body was already read. Fall back to the status.
+    }
+    if (typeof ctx.status === 'number') return `The server returned ${ctx.status}.`;
+  }
+  return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
 /** Cents to rands. Whole rands lose the decimals, because R5 reads better than R5.00. */
 export function rands(cents: number): string {
   return cents % 100 === 0 ? `R${cents / 100}` : `R${(cents / 100).toFixed(2)}`;
@@ -284,7 +306,7 @@ export class FinesService {
     const { data, error } = await this.supabase.client.functions.invoke('giphy', {
       body: { q, limit: 24 },
     });
-    if (error) throw error;
+    if (error) throw new Error(await functionError(error));
     return ((data as { gifs?: Gif[] })?.gifs ?? []) as Gif[];
   }
 
