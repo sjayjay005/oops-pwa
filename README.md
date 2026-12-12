@@ -30,6 +30,8 @@ npm test
 npm run build
 ```
 
+Browser tests live in `e2e/` and run with `npm run e2e` (Playwright, phone-sized Chromium; first run `npx playwright install chromium`). They cover the signed-out paths and block every call to the backend.
+
 ## Layout
 
 ```

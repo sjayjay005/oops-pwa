@@ -33,3 +33,25 @@ jobs:
       # Built here as well: a type error that the tests happen not to reach
       # would otherwise only surface in Cloudflare's build, after merge.
       - run: npx ng build web --base-href /
+
+  # The built app, driven in a real browser at phone size. Signed-out paths
+  # only for now, with every call to the backend blocked, so this never
+  # touches production data.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx eslint e2e
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
