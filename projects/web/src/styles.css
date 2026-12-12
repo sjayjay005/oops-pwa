@@ -12,7 +12,7 @@
   --panel: color-mix(in srgb, var(--ink) 8%, var(--bg));
   --acc: #fff;
   --on: #000;
-  --line: #4d4d4d;
+  --line: #5c5c5c;
   --hot: #ff5c8a;
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-body: Barlow, system-ui, sans-serif;
@@ -26,17 +26,17 @@
   --h-screen: clamp(30px, 10vw, 48px);
   --h-card: clamp(18px, 5.5vw, 22px);
 }
-[data-theme='zebra'][data-mode='light'] { --bg: #fff; --ink: #000; --mut: #595959; --acc: #000; --on: #fff; --line: #b3b3b3; --hot: #c2185b; }
-[data-theme='lion'] { --bg: #17120a; --ink: #fff6e0; --mut: #c9b892; --acc: #f0b429; --on: #17120a; --line: #5a4722; }
-[data-theme='lion'][data-mode='light'] { --bg: #fbf4e4; --ink: #2a1e08; --mut: #6b5730; --acc: #8a5a00; --on: #fff; --line: #cdb98a; --hot: #b3123a; }
-[data-theme='leopard'] { --bg: #15110c; --ink: #fff3dc; --mut: #c4b091; --acc: #f28c38; --on: #15110c; --line: #5a4632; }
-[data-theme='leopard'][data-mode='light'] { --bg: #fff7ec; --ink: #2b1a0a; --mut: #6e5638; --acc: #a34e00; --on: #fff; --line: #d6be9a; --hot: #b3123a; }
-[data-theme='elephant'] { --bg: #101417; --ink: #eef3f7; --mut: #a7b4bf; --acc: #9db7ce; --on: #101417; --line: #3f4e5a; }
-[data-theme='elephant'][data-mode='light'] { --bg: #f4f6f8; --ink: #1a2228; --mut: #51606b; --acc: #3d5a73; --on: #fff; --line: #b9c5ce; --hot: #b3123a; }
-[data-theme='rhino'] { --bg: #121411; --ink: #f1f4ea; --mut: #adb5a0; --acc: #b9c78f; --on: #121411; --line: #465040; }
-[data-theme='rhino'][data-mode='light'] { --bg: #f5f6f0; --ink: #1c2117; --mut: #566049; --acc: #4c5e22; --on: #fff; --line: #bec5ae; --hot: #b3123a; }
-[data-theme='buffalo'] { --bg: #160f0d; --ink: #fbede7; --mut: #c7aba0; --acc: #e07a4f; --on: #160f0d; --line: #5a3d33; }
-[data-theme='buffalo'][data-mode='light'] { --bg: #fbf2ee; --ink: #2a1610; --mut: #6f5046; --acc: #9c3f17; --on: #fff; --line: #d4b9ad; --hot: #b3123a; }
+[data-theme='zebra'][data-mode='light'] { --bg: #fff; --ink: #000; --mut: #595959; --acc: #000; --on: #fff; --line: #929292; --hot: #c2185b; }
+[data-theme='lion'] { --bg: #17120a; --ink: #fff6e0; --mut: #c9b892; --acc: #f0b429; --on: #17120a; --line: #7b612f; }
+[data-theme='lion'][data-mode='light'] { --bg: #fbf4e4; --ink: #2a1e08; --mut: #6b5730; --acc: #8a5a00; --on: #fff; --line: #a28645; --hot: #b3123a; }
+[data-theme='leopard'] { --bg: #15110c; --ink: #fff3dc; --mut: #c4b091; --acc: #f28c38; --on: #15110c; --line: #7b6044; }
+[data-theme='leopard'][data-mode='light'] { --bg: #fff7ec; --ink: #2b1a0a; --mut: #6e5638; --acc: #a34e00; --on: #fff; --line: #af8547; --hot: #b3123a; }
+[data-theme='elephant'] { --bg: #101417; --ink: #eef3f7; --mut: #a7b4bf; --acc: #9db7ce; --on: #101417; --line: #546878; }
+[data-theme='elephant'][data-mode='light'] { --bg: #f4f6f8; --ink: #1a2228; --mut: #51606b; --acc: #3d5a73; --on: #fff; --line: #778ea0; --hot: #b3123a; }
+[data-theme='rhino'] { --bg: #121411; --ink: #f1f4ea; --mut: #adb5a0; --acc: #b9c78f; --on: #121411; --line: #5c6a54; }
+[data-theme='rhino'][data-mode='light'] { --bg: #f5f6f0; --ink: #1c2117; --mut: #566049; --acc: #4c5e22; --on: #fff; --line: #849168; --hot: #b3123a; }
+[data-theme='buffalo'] { --bg: #160f0d; --ink: #fbede7; --mut: #c7aba0; --acc: #e07a4f; --on: #160f0d; --line: #845a4b; }
+[data-theme='buffalo'][data-mode='light'] { --bg: #fbf2ee; --ink: #2a1610; --mut: #6f5046; --acc: #9c3f17; --on: #fff; --line: #af7d67; --hot: #b3123a; }
 
 /* Without this, padding is added on top of a computed width, so any stretched
    control with padding overflows its container by the padding. */

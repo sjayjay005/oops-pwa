@@ -272,9 +272,12 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
               </p>
               <label for="confirmname">Type <strong>{{ team()?.name }}</strong> to confirm</label>
               <input id="confirmname" name="confirmname" [(ngModel)]="closeTyped"
-                     [disabled]="busy()" autocomplete="off" />
+                     [disabled]="busy()" autocomplete="off" autocapitalize="off"
+                     autocorrect="off" spellcheck="false"
+                     [attr.aria-describedby]="'closewhy'" />
+              <p class="hint" id="closewhy" role="status">{{ closeWhy() }}</p>
               <button type="button" class="wreck" (click)="close()"
-                      [disabled]="busy() || closeTyped.trim() !== team()?.name">
+                      [disabled]="busy() || !closeReady()">
                 Close this team for good
               </button>
             }
@@ -290,7 +293,7 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
         </section>
       }
 
-      @if (message()) { <p class="ok">{{ message() }}</p> }
+      @if (message()) { <p class="ok" role="status">{{ message() }}</p> }
       @if (error()) { <p class="note" role="alert">{{ error() }}</p> }
     </main>
   `,
@@ -434,6 +437,28 @@ export class TeamScreen {
   protected readonly joinLabel = signal('Share the link');
   protected readonly roll = signal<RollRow[]>([]);
   protected readonly blockers = signal<string[]>([]);
+
+  protected closeReady(): boolean {
+    const name = this.team()?.name ?? '';
+    return name.length > 0 && this.closeTyped.trim() === name;
+  }
+
+  /**
+   * Why the button is dead. A confirmation that refuses silently is worse than
+   * no confirmation: the person is left wondering whether they typed it wrong
+   * or whether the app is broken. The capitals case is called out on its own
+   * because a phone keyboard capitalises the first letter for you.
+   */
+  protected closeWhy(): string {
+    const name = this.team()?.name ?? '';
+    const typed = this.closeTyped.trim();
+    if (!typed) return `Type ${name} above to turn the button on.`;
+    if (typed === name) return 'That matches. The button is live.';
+    if (typed.toLowerCase() === name.toLowerCase()) {
+      return 'Almost — the capitals have to match too.';
+    }
+    return `That is not the name yet. The team is called ${name}.`;
+  }
 
   protected async close(): Promise<void> {
     await this.run(async () => {

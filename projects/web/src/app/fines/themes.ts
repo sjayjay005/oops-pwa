@@ -51,7 +51,7 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
           <h2>Animal</h2>
           <div class="grid">
             @for (a of animals; track a.key) {
-              <button type="button" class="swatch" [class.on]="team()?.theme === a.key"
+              <button type="button" class="swatch" [class.on]="team()?.theme === a.key" [attr.aria-pressed]="team()?.theme === a.key"
                       [disabled]="!isAdmin() || busy()" (click)="pickAnimal(a.key)">
                 <span class="chips" aria-hidden="true">
                   <span [style.background]="a.b"></span><span [style.background]="a.a"></span>
@@ -66,13 +66,13 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
         <section>
           <h2>Season</h2>
           <div class="grid">
-            <button type="button" class="swatch" [class.on]="!team()?.season_key"
+            <button type="button" class="swatch" [class.on]="!team()?.season_key" [attr.aria-pressed]="!team()?.season_key"
                     [disabled]="!isAdmin() || busy()" (click)="pickSeason(null)">
               <span class="name">None</span>
               <span class="note">The plain animal theme</span>
             </button>
             @for (s of seasons(); track s.key) {
-              <button type="button" class="swatch" [class.on]="team()?.season_key === s.key"
+              <button type="button" class="swatch" [class.on]="team()?.season_key === s.key" [attr.aria-pressed]="team()?.season_key === s.key"
                       [disabled]="!isAdmin() || busy()" (click)="pickSeason(s.key)">
                 <span class="chips" aria-hidden="true"><span [style.background]="s.accent"></span></span>
                 <span class="name">{{ s.name }}</span>
@@ -116,7 +116,7 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
           <p class="sub2">What a fine sounds like. Tap one to hear it.</p>
           <div class="swatches">
             @for (s of fineSounds; track s) {
-              <button type="button" class="swatch wide" [class.on]="team()?.fine_sound === s"
+              <button type="button" class="swatch wide" [class.on]="team()?.fine_sound === s" [attr.aria-pressed]="team()?.fine_sound === s"
                       [disabled]="!isAdmin() || busy()" (click)="pickFineSound(s)">
                 {{ s }}
               </button>

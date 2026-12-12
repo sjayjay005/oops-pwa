@@ -57,7 +57,12 @@ export class MediaService {
     });
     if (error) throw error;
     this.signed.delete(`mugshots/${path}`);
-    await this.supabase.client.rpc('set_mug_shot', { p_path: path });
+    const { error: saveError } = await this.supabase.client.rpc('set_mug_shot', {
+      p_path: path,
+    });
+    // The file is up, but if the row never pointed at it the photo vanishes on
+    // the next load having told the member it was saved.
+    if (saveError) throw saveError;
     return path;
   }
 

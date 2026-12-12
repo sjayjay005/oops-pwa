@@ -48,15 +48,15 @@ import { toE164Display } from '../core/phone';
         </header>
 
         <nav class="tabs" aria-label="Which fines to show">
-          <button type="button" [class.on]="view() === 'action'" (click)="view.set('action')">
+          <button type="button" [class.on]="view() === 'action'" [attr.aria-pressed]="view() === 'action'" (click)="view.set('action')">
             Needs you
             @if (needsMe().length) { <span class="count">{{ needsMe().length }}</span> }
           </button>
-          <button type="button" [class.on]="view() === 'live'" (click)="view.set('live')">
+          <button type="button" [class.on]="view() === 'live'" [attr.aria-pressed]="view() === 'live'" (click)="view.set('live')">
             In play
             @if (live().length) { <span class="count">{{ live().length }}</span> }
           </button>
-          <button type="button" [class.on]="view() === 'graveyard'" (click)="view.set('graveyard')">
+          <button type="button" [class.on]="view() === 'graveyard'" [attr.aria-pressed]="view() === 'graveyard'" (click)="view.set('graveyard')">
             Graveyard
             @if (graveyard().length) { <span class="count">{{ graveyard().length }}</span> }
           </button>

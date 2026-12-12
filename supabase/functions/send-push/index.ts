@@ -62,6 +62,9 @@ Deno.serve(async (req) => {
     .from('push_outbox')
     .select('id, member_id, user_id, title, body, url')
     .is('sent_at', null)
+    // A day old is no longer news, and bounding the window means a row left
+    // unsent for a real reason stops being retried rather than looping.
+    .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
     .order('created_at')
     .limit(50);
   if (error) {
@@ -77,10 +80,22 @@ Deno.serve(async (req) => {
     // Every device belonging to the person, not to the membership. Someone on
     // two teams has one phone, and a notification from either team has to
     // reach it (0035).
-    const { data: subs } = await admin
+    const { data: subs, error: subsError } = await admin
       .from('push_subscription')
       .select('id, endpoint, p256dh, auth')
       .eq('user_id', row.user_id);
+
+    // A failed read is not the same as "this person has no phone". Leaving
+    // sent_at null lets the next run try again; marking it done would lose the
+    // notification for good on a momentary blip.
+    if (subsError) {
+      console.error('subscription read failed:', subsError.message);
+      await admin
+        .from('push_outbox')
+        .update({ error: `could not read subscriptions: ${subsError.message}` })
+        .eq('id', row.id);
+      continue;
+    }
 
     if (!subs?.length) {
       // Nothing to send to. Mark it done rather than retry it forever.
@@ -102,6 +117,7 @@ Deno.serve(async (req) => {
     });
 
     let delivered = false;
+    let refused = false;
     for (const s of subs) {
       try {
         await webpush.sendNotification(
@@ -118,17 +134,31 @@ Deno.serve(async (req) => {
           gone += 1;
         } else {
           console.error(`push failed (${status ?? 'no status'})`);
+          refused = true;
         }
       }
     }
 
-    await admin
+    // Done only when it actually went, or when every device refused it
+    // permanently. A transient refusal stays unsent so the next run retries.
+    if (!delivered && refused) {
+      await admin
+        .from('push_outbox')
+        .update({ error: 'a device refused it; will try again' })
+        .eq('id', row.id);
+      continue;
+    }
+
+    const { error: doneError } = await admin
       .from('push_outbox')
       .update({
         sent_at: new Date().toISOString(),
         error: delivered ? null : 'no device accepted it',
       })
       .eq('id', row.id);
+    // The notification already went out. Failing to record that risks sending
+    // it twice on the next run, which is worth a loud log.
+    if (doneError) console.error(`could not mark ${row.id} sent:`, doneError.message);
     if (delivered) sent += 1;
   }
 
