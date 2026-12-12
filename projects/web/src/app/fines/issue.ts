@@ -6,12 +6,13 @@ import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
 import { MediaService } from '../core/media.service';
 import { TeamService } from '../core/team.service';
+import { Loader } from '../core/loader/loader';
 
 /** Who, what, why. The database decides whether it is allowed. */
 @Component({
   selector: 'app-issue',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Loader],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Home</a>
@@ -29,7 +30,7 @@ import { TeamService } from '../core/team.service';
       }
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-loader />
       } @else {
         <form (ngSubmit)="submit()">
           <fieldset>

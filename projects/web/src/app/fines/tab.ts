@@ -3,19 +3,20 @@ import { RouterLink } from '@angular/router';
 import { FinesService, Share, TabRow, rands } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
 import { SupabaseService } from '../core/supabase.service';
+import { Skeleton } from '../core/skeleton/skeleton';
 
 /** Who owes what, and the treasurer ticking it off. */
 @Component({
   selector: 'app-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, Skeleton],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Feed</a>
       <h1>The tab</h1>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-skeleton [rows]="5" label="Loading the tab" />
       } @else if (rows().length === 0) {
         <p class="empty">Nothing owed. Either everyone has paid or nobody has been caught yet.</p>
       } @else {

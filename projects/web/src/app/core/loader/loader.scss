@@ -1,0 +1,72 @@
+.wait {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0;
+  background: none;
+}
+
+/* The wordmark's eye: zebra stripes, a hole, a pupil. Built from the ink
+   colour so every theme gets its own. */
+.eye {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(118deg, var(--ink) 0 3px, transparent 3px 6px);
+  animation: hop 1s ease-in-out infinite;
+}
+
+.hole {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.pupil {
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: glance 1s ease-in-out infinite;
+}
+
+.said {
+  font: 600 15px var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+
+@keyframes hop {
+  0%,
+  100% { transform: translateY(0); }
+  40% { transform: translateY(-7px); }
+}
+
+/* The pupil lags the hop, so the eye looks like it is watching the floor
+   come back rather than being a ball. */
+@keyframes glance {
+  0%,
+  100% { transform: translate(0, 0); }
+  40% { transform: translate(-2px, 2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye,
+  .pupil {
+    animation: none;
+  }
+
+  /* Still has to say it is working, without moving. */
+  .said::after {
+    content: '…';
+  }
+}

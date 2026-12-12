@@ -8,12 +8,13 @@ import { ShareService } from '../core/share.service';
 import { SupabaseService } from '../core/supabase.service';
 import { SoundService } from '../core/sound.service';
 import { shareLabelFor } from '../core/phone';
+import { Loader } from '../core/loader/loader';
 
 /** One fine, and the button that makes it count. */
 @Component({
   selector: 'app-fine-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, Loader],
   template: `
     <main class="screen">
       @if (proofFailed()) {
@@ -24,7 +25,7 @@ import { shareLabelFor } from '../core/phone';
       <a class="back" routerLink="/home">&larr; Feed</a>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-loader />
       } @else if (!fine()) {
         <h1>Not found</h1>
         <p class="quiet">That fine isn't on your team, or it never existed.</p>

@@ -4,19 +4,20 @@ import { FinesService, rands } from '../core/fines.service';
 import { MediaService } from '../core/media.service';
 import { SupabaseService } from '../core/supabase.service';
 import { Team, TeamService } from '../core/team.service';
+import { Loader } from '../core/loader/loader';
 
 /** Pay by EFT, with the reference the treasurer matches you by. */
 @Component({
   selector: 'app-pay',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, Loader],
   template: `
     <main class="screen">
       <a class="back" routerLink="/tab">&larr; The tab</a>
       <h1>Pay up</h1>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-loader />
       } @else {
         <section class="owe">
           <p class="label">You owe</p>

@@ -5,19 +5,20 @@ import { rands } from '../core/fines.service';
 import { PotEntry, TeamService } from '../core/team.service';
 import { SupabaseService } from '../core/supabase.service';
 import { downloadCsv, toCsv } from '../core/csv';
+import { Skeleton } from '../core/skeleton/skeleton';
 
 /** PL-1: every rand in and out, with a running balance. */
 @Component({
   selector: 'app-ledger',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Skeleton],
   template: `
     <main class="screen">
       <a class="back" routerLink="/stats">&larr; Stats</a>
       <h1>Pot ledger</h1>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-skeleton [rows]="4" label="Loading the ledger" />
       } @else {
         <section class="bal">
           <p class="label">Balance</p>

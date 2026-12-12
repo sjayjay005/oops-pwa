@@ -74,6 +74,11 @@ body {
 }
 :root { --mark: color-mix(in srgb, var(--ink) 4%, transparent); }
 
+/* The same 4% reads very differently each way round. White on black is a
+   whisper; black on white is a stripe you keep noticing. Light mode gets less
+   of it, so the pattern stays paper texture rather than decoration. */
+[data-mode='light'] { --mark: color-mix(in srgb, var(--ink) 2%, transparent); }
+
 /* Zebra: the stripes of the wordmark. */
 [data-theme='zebra'] {
   --pattern: repeating-linear-gradient(118deg,

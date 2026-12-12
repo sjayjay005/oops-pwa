@@ -4,19 +4,20 @@ import { Fine, FinesService, TabRow, rands } from '../core/fines.service';
 import { PotEntry, TeamService } from '../core/team.service';
 import { countsAgainstYou, DEAD } from '../core/buckets';
 import { SupabaseService } from '../core/supabase.service';
+import { Skeleton } from '../core/skeleton/skeleton';
 
 /** The pot, the most wanted, and your own record. */
 @Component({
   selector: 'app-stats',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, Skeleton],
   template: `
     <main class="screen">
       <a class="back" routerLink="/home">&larr; Home</a>
       <h1>Stats</h1>
 
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-skeleton [rows]="3" label="Loading stats" />
       } @else {
         <section class="pot">
           <p class="label">In the pot</p>

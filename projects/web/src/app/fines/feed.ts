@@ -7,16 +7,17 @@ import { SoundService } from '../core/sound.service';
 import { TeamService } from '../core/team.service';
 import { FormsModule } from '@angular/forms';
 import { toE164Display } from '../core/phone';
+import { Skeleton } from '../core/skeleton/skeleton';
 
 /** The feed: every fine on the team, newest first. */
 @Component({
   selector: 'app-feed',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, Skeleton],
   template: `
     <main class="screen">
       @if (loading()) {
-        <p class="quiet">Loading...</p>
+        <app-skeleton [rows]="4" label="Loading the feed" />
       } @else if (!member()) {
         <p class="eyebrow">Signed in as {{ phone() ?? 'unknown' }}</p>
         <h1>Start a team</h1>
