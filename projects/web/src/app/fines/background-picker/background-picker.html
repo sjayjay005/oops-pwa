@@ -43,12 +43,25 @@
           >
             <img [src]="photo.preview" [alt]="photo.alt" loading="lazy" />
             <span class="by">{{ photo.credit }}</span>
+            <span class="size">{{ photo.width }}&times;{{ photo.height }}</span>
           </button>
         </li>
       }
     </ul>
-    <p class="licence">Photos provided by Pexels. Photographers are credited on the app.</p>
-  } @else if (!searching()) {
+    <p class="licence">
+      Tall photos only, so a phone screen does not crop the subject away.
+      Photos provided by Pexels; photographers are credited on the app.
+    </p>
+  } @else if (searching()) {
+    <p class="hint">Looking...</p>
+  } @else if (allWrongShape) {
+    <p class="hint">
+      Pexels had {{ foundBeforeFiltering() }} of those, but none tall enough for a
+      phone. Try a word that suits an upright photo.
+    </p>
+  } @else if (nothingMatched) {
+    <p class="hint">Nothing matched that. Try another word.</p>
+  } @else {
     <p class="hint">Search for something that suits the team.</p>
   }
 </section>

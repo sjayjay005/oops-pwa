@@ -122,6 +122,8 @@ const ANIMALS: { key: Theme; name: string; note: string; a: string; b: string }[
               [photos]="photos()"
               [searching]="searchingPhotos()"
               [chosen]="chosenPhoto()"
+      [searchedFor]="lastSearch()"
+      [foundBeforeFiltering]="photosFound()"
               [currentCredit]="team()?.background_credit ?? null"
               [currentLink]="team()?.background_link ?? null"
               (searched)="findPhotos($event)"
@@ -245,12 +247,17 @@ export class Themes {
   readonly loading = signal(true);
   protected readonly photos = signal<Photo[]>([]);
   protected readonly searchingPhotos = signal(false);
+  protected readonly lastSearch = signal<string | null>(null);
+  protected readonly photosFound = signal(0);
   protected readonly chosenPhoto = signal<Photo | null>(null);
 
   protected async findPhotos(q: string): Promise<void> {
     this.searchingPhotos.set(true);
     try {
-      this.photos.set(await this.teams.searchPhotos(q));
+      const results = await this.teams.searchPhotos(q);
+      this.photos.set(results.photos);
+      this.photosFound.set(results.found);
+      this.lastSearch.set(q);
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not reach Pexels.');
     } finally {

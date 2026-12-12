@@ -88,6 +88,18 @@ h3 {
   }
 }
 
+.size {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 1px 3px;
+  font-size: 0.6rem;
+  line-height: 1.2;
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+  font-variant-numeric: tabular-nums;
+}
+
 .by {
   position: absolute;
   left: 0;

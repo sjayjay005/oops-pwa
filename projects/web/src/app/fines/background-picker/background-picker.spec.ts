@@ -11,6 +11,8 @@ function photo(id: string, credit = 'Thabo M'): Photo {
     preview: `https://images.pexels.com/photos/${id}/medium.jpg`,
     credit,
     link: 'https://www.pexels.com/@thabo',
+    width: 1280,
+    height: 2276,
   };
 }
 
@@ -76,6 +78,35 @@ describe('BackgroundPicker', () => {
     query<HTMLButtonElement>('.search button')?.click();
 
     expect(asked).toHaveLength(0);
+  });
+
+  it('shows each photo its dimensions, since the shape is the point', () => {
+    fixture.componentRef.setInput('photos', [photo('1')]);
+    fixture.detectChanges();
+
+    expect(text()).toContain('1280');
+    expect(text()).toContain('2276');
+  });
+
+  it('separates nothing matched from nothing the right shape', () => {
+    fixture.componentRef.setInput('photos', []);
+    fixture.componentRef.setInput('searchedFor', 'boardroom');
+    fixture.componentRef.setInput('foundBeforeFiltering', 0);
+    fixture.detectChanges();
+    expect(text()).toContain('Nothing matched that');
+
+    fixture.componentRef.setInput('foundBeforeFiltering', 63);
+    fixture.detectChanges();
+    expect(text()).toContain('63');
+    expect(text()).toContain('none tall enough');
+  });
+
+  it('says nothing about results before a search has happened', () => {
+    fixture.componentRef.setInput('photos', []);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Search for something');
+    expect(text()).not.toContain('Nothing matched');
   });
 
   it('shows the current photographer and offers a way back to the pattern', () => {

@@ -30,9 +30,28 @@ function json(body: unknown, status: number) {
 interface PexelsPhoto {
   id: number;
   alt: string;
+  width: number;
+  height: number;
   photographer: string;
   photographer_url: string;
   src: { large2x: string; medium: string };
+}
+
+// A background is drawn with `cover`, so anything far off a phone's shape has
+// most of itself cropped away, the photographer's subject included. Pexels has
+// no aspect-ratio filter, only orientation, and "portrait" there spans
+// everything from 3:4 to 9:21. So the shape is decided here.
+//
+// 1.4 is a little taller than 3:4; 2.4 is a little taller than a modern phone.
+// Below MIN_WIDTH a photo is visibly soft once it covers a large screen.
+const MIN_RATIO = 1.4;
+const MAX_RATIO = 2.4;
+const MIN_WIDTH = 1080;
+
+function fitsAPhone(photo: PexelsPhoto): boolean {
+  if (photo.width < MIN_WIDTH) return false;
+  const ratio = photo.height / photo.width;
+  return ratio >= MIN_RATIO && ratio <= MAX_RATIO;
 }
 
 Deno.serve(async (req) => {
@@ -76,10 +95,13 @@ Deno.serve(async (req) => {
   const q = (body.q ?? '').trim();
   if (!q) return json({ photos: [] }, 200);
 
+  // 80 is the most Pexels returns in one page. Asking for the maximum and
+  // keeping what fits beats asking for 24 and showing six.
   const query = new URLSearchParams({
     query: q,
-    per_page: '24',
+    per_page: '80',
     orientation: 'portrait',
+    size: 'large',
   });
 
   const response = await fetch(`${PEXELS}?${query.toString()}`, {
@@ -95,16 +117,25 @@ Deno.serve(async (req) => {
   }
 
   const payload = (await response.json()) as { photos?: PexelsPhoto[] };
-  const photos = (payload.photos ?? []).map((p) => ({
-    id: String(p.id),
-    alt: p.alt || 'Photograph',
-    url: p.src.large2x,
-    preview: p.src.medium,
-    credit: p.photographer,
-    link: p.photographer_url,
-  }));
+  const found = payload.photos ?? [];
+  const photos = found
+    .filter(fitsAPhone)
+    .slice(0, 24)
+    .map((p) => ({
+      id: String(p.id),
+      alt: p.alt || 'Photograph',
+      url: p.src.large2x,
+      preview: p.src.medium,
+      credit: p.photographer,
+      link: p.photographer_url,
+      width: p.width,
+      height: p.height,
+    }));
 
-  return json({ photos }, 200);
+  // The counts let the app tell "nothing matched that word" apart from
+  // "plenty matched, none the right shape", which are different things to a
+  // person staring at an empty grid.
+  return json({ photos, found: found.length, kept: photos.length }, 200);
 });
 
 async function activeTeamOf(
