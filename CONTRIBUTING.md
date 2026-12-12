@@ -5,7 +5,7 @@ Thanks for helping. Oops is a small open-source project run in spare time, so th
 ## Before you start
 
 - Read [ARCHITECTURE.md](./ARCHITECTURE.md). It is binding: the layers, the four files per component and the no-comments rule are checked in review.
-- What the app should do is in [docs/requirements.md](./docs/requirements.md). The screens are in [docs/design](./docs/design).
+- What the app should do is in [the requirements](https://github.com/sjayjay005/oops-pwa/wiki/Requirements). The screens are in [the design pages](https://github.com/sjayjay005/oops-pwa/wiki/Design).
 - For anything larger than a small fix, open an issue first so the approach is agreed before you write code.
 
 ## Set up

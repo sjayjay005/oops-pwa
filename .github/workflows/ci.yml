@@ -43,8 +43,8 @@ jobs:
       SUPABASE_CLI: supabase@3.6.0
       DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Start a local database
@@ -74,7 +74,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx eslint e2e
       - run: npm run e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report

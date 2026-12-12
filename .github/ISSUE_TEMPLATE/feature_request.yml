@@ -21,5 +21,5 @@ body:
     attributes:
       label: Fair play
       options:
-        - label: This does not make it easier to single someone out (see the fair-play rules in docs/requirements.md)
+        - label: This does not make it easier to single someone out (see the fair-play rules in the wiki: https://github.com/sjayjay005/oops-pwa/wiki/Requirements)
           required: true
