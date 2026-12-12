@@ -51,19 +51,30 @@ Deno.serve(async (req) => {
   // "you are not on a team" -- whether the token was bad, the anon key was
   // missing, or the person really had no team. Three faults, one message, and
   // no way to tell them apart from the app.
-  const admin = createClient(url, serviceKey);
+  // No session persistence or token refresh: this client lives for one
+  // request, and a background refresh timer keeps the function alive.
+  const admin = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
-  const jwt = auth.slice('Bearer '.length);
-  const { data: userData, error: userError } = await admin.auth.getUser(jwt);
-  if (userError || !userData?.user) {
-    console.error('token rejected:', userError?.message);
+  // The gateway verifies the JWT's signature before this function runs -- it
+  // is deployed without --no-verify-jwt -- so the claims can be read directly.
+  // Calling auth.getUser() here was an extra network round trip on every
+  // search, and a request that never came back took the whole function with
+  // it: boots and shutdowns in the logs, no error, and a 504 at the browser.
+  let userId: string;
+  try {
+    const payload = JSON.parse(atob(auth.slice('Bearer '.length).split('.')[1]));
+    userId = payload.sub;
+    if (!userId) throw new Error('no sub');
+  } catch {
     return json({ error: 'Your session has expired. Sign in again.' }, 401);
   }
 
   const { data: me, error: meError } = await admin
     .from('member')
     .select('team_id')
-    .eq('user_id', userData.user.id)
+    .eq('user_id', userId)
     .eq('active', true)
     .limit(1)
     .maybeSingle();
@@ -100,12 +111,22 @@ Deno.serve(async (req) => {
     : `${GIPHY}/trending?api_key=${encodeURIComponent(key)}` +
       `&limit=${limit}&rating=${encodeURIComponent(rating)}&bundle=messaging_non_clips`;
 
+  // Bounded, so a slow Giphy cannot hold the function open until the gateway
+  // gives up. A timeout the caller can act on beats a 504 that says nothing.
   let res: Response;
+  const cancel = new AbortController();
+  const timer = setTimeout(() => cancel.abort(), 8000);
   try {
-    res = await fetch(endpoint);
+    res = await fetch(endpoint, { signal: cancel.signal });
   } catch (e) {
-    console.error('giphy unreachable:', e instanceof Error ? e.message : e);
-    return json({ error: 'Could not reach Giphy' }, 502);
+    const aborted = e instanceof DOMException && e.name === 'AbortError';
+    console.error('giphy unreachable:', aborted ? 'timed out' : e);
+    return json(
+      { error: aborted ? 'Giphy took too long to answer. Try again.' : 'Could not reach Giphy' },
+      502,
+    );
+  } finally {
+    clearTimeout(timer);
   }
 
   if (!res.ok) {
