@@ -25,6 +25,12 @@ The short version, so there is no excuse for getting it wrong:
   only. For a component, public means *what the template uses* — everything
   else is private by design and is tested through the public call that uses it.
   Never widen a member so a test can reach it.
+- **Every control carries a class.** A bare `<button>` or `<input>` inherits
+  nothing and renders as the browser's grey default — a white box on a dark
+  theme. Primary is `var(--acc)` on `var(--on)`; secondary is transparent with
+  a `var(--line)` border; destructive is `var(--hot)`. Never reference a class
+  or a token that is not defined in that file — `.ghost` and `--panel` both
+  shipped undefined. See ARCHITECTURE.md §9a.
 - **No comments.** Rename the thing, extract a named function, or write the
   test. A comment is the one part of the file nothing keeps honest.
 - **No `any`, no `as`, no `!`, no `enum`.** `unknown` only as a doorway,

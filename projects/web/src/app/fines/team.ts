@@ -200,16 +200,16 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
                 {{ team()?.join_code_expires_at | date: 'd MMM' }}. It does not make them an admin.
               </p>
               <div class="pair">
-                <button type="button" (click)="shareJoin()" [disabled]="busy()">{{ joinLabel() }}</button>
-                <button type="button" class="ghost" (click)="newCode()" [disabled]="busy()">New code</button>
-                <button type="button" class="ghost" (click)="killCode()" [disabled]="busy()">Turn off</button>
+                <button type="button" class="go" (click)="shareJoin()" [disabled]="busy()">{{ joinLabel() }}</button>
+                <button type="button" class="quiet" (click)="newCode()" [disabled]="busy()">New code</button>
+                <button type="button" class="quiet" (click)="killCode()" [disabled]="busy()">Turn off</button>
               </div>
             } @else {
               <p class="hint">
                 Make a code and anyone can let themselves in, instead of you typing
                 every number.
               </p>
-              <button type="button" (click)="newCode()" [disabled]="busy()">Make an invite code</button>
+              <button type="button" class="go" (click)="newCode()" [disabled]="busy()">Make an invite code</button>
             }
           </fieldset>
 
@@ -299,6 +299,17 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
     .fairplay { border: 1.5px solid var(--line); padding: 12px; display: flex;
       flex-direction: column; gap: 10px; }
     .fairplay legend { font: 700 15px var(--font-display); padding: 0 6px; }
+    /* The two shapes every control on this screen comes in. A bare <button>
+       inherits nothing and lands as the browser's own grey box. */
+    .go { min-height: 48px; padding: 0 18px; cursor: pointer; background: var(--acc);
+      color: var(--on); border: 0; font: 700 15px/1 var(--font-display);
+      letter-spacing: 0.06em; }
+    .go:disabled { background: var(--line); color: var(--mut); cursor: default; }
+    .quiet { min-height: 48px; padding: 0 14px; cursor: pointer; background: none;
+      color: var(--ink); border: 1.5px solid var(--line);
+      font: 700 15px/1 var(--font-display); letter-spacing: 0.06em; }
+    .quiet:disabled { color: var(--mut); border-color: var(--line); cursor: default; }
+    .go:focus-visible, .quiet:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
     .danger { border: 1.5px solid var(--hot); padding: 12px; display: flex;
       flex-direction: column; gap: 10px; }
     .danger legend { font: 700 15px var(--font-display); padding: 0 6px; color: var(--hot); }
