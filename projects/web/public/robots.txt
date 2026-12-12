@@ -1,0 +1,20 @@
+# The app itself is behind a phone sign-in, so there is nothing for a crawler
+# past the landing page. These paths are not secret, they are just pointless to
+# index: every one of them renders a sign-in screen to anyone without a session.
+User-agent: *
+Allow: /$
+Disallow: /home
+Disallow: /feed
+Disallow: /tab
+Disallow: /fine/
+Disallow: /issue
+Disallow: /disputes
+Disallow: /ledger
+Disallow: /stats
+Disallow: /team
+Disallow: /profile
+Disallow: /pay
+Disallow: /themes
+Disallow: /sign-in
+
+Sitemap: https://oopsfines.pages.dev/sitemap.xml
