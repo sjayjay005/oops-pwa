@@ -96,6 +96,8 @@ export interface Team {
   giphy_enabled: boolean;
   giphy_rating: 'g' | 'pg' | 'pg-13' | 'r';
   fine_sound: FineSound;
+  pay_link: string | null;
+  payshap_proxy: string | null;
   join_code: string | null;
   join_code_expires_at: string | null;
   per_target_weekly_limit: number | null;
@@ -190,7 +192,7 @@ export class TeamService {
     const { data, error } = await this.db
       .from('team')
       .select(
-        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, fine_sound, join_code, join_code_expires_at, per_target_weekly_limit, max_share_percent, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
+        'id, name, theme, second_window_hours, discreet_push, monthly_cap_cents, season_key, season_auto, sound_on, giphy_enabled, giphy_rating, fine_sound, pay_link, payshap_proxy, join_code, join_code_expires_at, per_target_weekly_limit, max_share_percent, background_url, background_credit, background_link, bank_name, account_name, account_number, branch_code, pay_reference_prefix, rulebook',
       )
       .maybeSingle();
     if (error) throw error;
@@ -460,6 +462,11 @@ export class TeamService {
       p_credit: photo?.credit ?? '',
       p_link: photo?.link ?? '',
     });
+    if (error) throw error;
+  }
+
+  async setPayLink(url: string, proxy: string): Promise<void> {
+    const { error } = await this.db.rpc('set_pay_link', { p_url: url, p_proxy: proxy });
     if (error) throw error;
   }
 

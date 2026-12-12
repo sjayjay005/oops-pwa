@@ -279,6 +279,12 @@ export class FinesService {
   }
 
   /** member_tab is a security_invoker view, so RLS already limits it to the team. */
+  async claimMyPayment(path: string | null): Promise<number> {
+    const { data, error } = await this.db.rpc('claim_my_payment', { p_path: path });
+    if (error) throw error;
+    return data;
+  }
+
   async tab(): Promise<TabRow[]> {
     const { data, error } = await this.db
       .from('member_tab')

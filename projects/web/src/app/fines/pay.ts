@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FinesService, rands } from '../core/fines.service';
+import { MediaService } from '../core/media.service';
 import { SupabaseService } from '../core/supabase.service';
 import { Team, TeamService } from '../core/team.service';
 
@@ -60,6 +61,17 @@ import { Team, TeamService } from '../core/team.service';
     </main>
   `,
   styles: `
+    .paybtn { display: block; min-height: 52px; line-height: 52px; text-align: center;
+      background: var(--acc); color: var(--on); text-decoration: none;
+      font: 700 17px var(--font-display); letter-spacing: 0.03em; }
+    .paybtn:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+    .file { display: flex; align-items: center; justify-content: center; min-height: 52px;
+      border: 1.5px dashed var(--line); cursor: pointer; padding: 0 14px; text-align: center;
+      font-size: 15px; color: var(--mut); }
+    .file input { position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip-path: inset(50%); }
+    .ok { margin: 0; padding-left: 12px; border-left: 3px solid var(--acc); }
+
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     h1 { margin: 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     h2 { margin: 0 0 8px; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
@@ -89,10 +101,62 @@ import { Team, TeamService } from '../core/team.service';
 export class Pay {
   private readonly teams = inject(TeamService);
   private readonly fines = inject(FinesService);
+  private readonly media = inject(MediaService);
   private readonly supabase = inject(SupabaseService);
 
   readonly team = signal<Team | null>(null);
   readonly owed = signal(0);
+  protected readonly shapCopied = signal(false);
+  protected readonly claiming = signal(false);
+  protected readonly claimed = signal(false);
+  protected readonly claimName = signal('');
+  private receipt: File | null = null;
+
+  protected provider(): string {
+    const link = this.team()?.pay_link;
+    if (!link) return 'the provider';
+    const host = new URL(link).hostname;
+    if (host.includes('snapscan')) return 'SnapScan';
+    if (host.includes('zap')) return 'Zapper';
+    if (host.includes('ozow')) return 'Ozow';
+    if (host.includes('yoco')) return 'Yoco';
+    if (host.includes('payfast') || host.includes('payf')) return 'PayFast';
+    return 'the provider';
+  }
+
+  protected async copyShap(value: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(value);
+      this.shapCopied.set(true);
+      setTimeout(() => this.shapCopied.set(false), 2000);
+    } catch {
+      this.error.set('Could not copy. Long-press the ID instead.');
+    }
+  }
+
+  protected async claim(): Promise<void> {
+    this.claiming.set(true);
+    this.error.set(null);
+    try {
+      let path: string | null = null;
+      const team = this.team();
+      if (this.receipt && team) {
+        path = await this.media.uploadPaymentProof(team.id, this.memberId, this.receipt);
+      }
+      await this.fines.claimMyPayment(path);
+      this.claimed.set(true);
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Could not send that.');
+    } finally {
+      this.claiming.set(false);
+    }
+  }
+
+  protected pickReceipt(event: Event): void {
+    const input = event.target instanceof HTMLInputElement ? event.target : null;
+    this.receipt = input?.files?.[0] ?? null;
+    this.claimName.set(this.receipt?.name ?? '');
+  }
   readonly isAdmin = signal(false);
   readonly copied = signal(false);
   readonly loading = signal(true);

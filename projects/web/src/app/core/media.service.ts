@@ -75,6 +75,15 @@ export class MediaService {
     return { path, kind };
   }
 
+  async uploadPaymentProof(teamId: string, memberId: string, file: File): Promise<string> {
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg';
+    const path = `${teamId}/${memberId}/receipt.${ext}`;
+    const { error } = await this.storage.from('payments').upload(path, file, { upsert: true });
+    if (error) throw error;
+    this.signed.delete(`payments/${path}`);
+    return path;
+  }
+
   async setFineProof(fineId: string, kind: ProofKind, path: string): Promise<void> {
     const { error } = await this.supabase.client.rpc('set_fine_proof', {
       p_fine_id: fineId,
