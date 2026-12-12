@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CommonFine, FineType, FinesService, Member } from '../core/fines.service';
 import { SoundService } from '../core/sound.service';
 import { ShareService } from '../core/share.service';
-import { Meeting, RollRow, RsvpAnswer, THEMES, Team, TeamService, Theme } from '../core/team.service';
+import { Meeting, RollRow, RsvpAnswer, THEMES, Team, TeamService, Theme, AuditRow } from '../core/team.service';
 import { HouseStyle, houseStyleOf, presetFor } from '../core/house-style';
 import { payLinkError } from '../core/pay-link';
 import { Rsvp } from './rsvp/rsvp';
@@ -257,6 +257,37 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
             />
           }
 
+          <fieldset class="fairplay">
+            <legend>End the season</legend>
+            <p class="hint">
+              Works out Most Wanted, The Sheriff and the Clean Sheet over the period
+              and keeps them. The numbers are frozen at that moment, so voiding a
+              fine later does not rewrite who won.
+            </p>
+            <label for="seasonlabel">What to call it</label>
+            <input id="seasonlabel" name="seasonlabel" [(ngModel)]="seasonLabel"
+                   placeholder="2026" [disabled]="busy()" />
+            <button type="button" class="go" (click)="endSeason()"
+                    [disabled]="busy() || !seasonLabel.trim()">Close the season</button>
+          </fieldset>
+
+          <fieldset class="fairplay">
+            <legend>What moderators did</legend>
+            @if (audit().length === 0) {
+              <p class="hint">Nothing yet. Voids and restores are recorded here for the team.</p>
+            } @else {
+              <ul class="auditlist">
+                @for (a of audit(); track a.at) {
+                  <li>
+                    <span class="who">{{ a.actor }}</span>
+                    <span class="what">{{ a.action }} a {{ a.targetKind }}</span>
+                    <span class="why">{{ a.reason }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </fieldset>
+
           <fieldset class="danger">
             <legend>Close this team</legend>
             @if (blockers().length > 0) {
@@ -313,6 +344,13 @@ type Row = Member & { active: boolean; paused: boolean; phone: string };
       font: 700 15px/1 var(--font-display); letter-spacing: 0.06em; }
     .quiet:disabled { color: var(--mut); border-color: var(--line); cursor: default; }
     .go:focus-visible, .quiet:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+    .auditlist { list-style: none; margin: 0; padding: 0; display: flex;
+      flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+    .auditlist li { display: flex; flex-direction: column; gap: 2px;
+      padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+    .auditlist .who { font-weight: 600; }
+    .auditlist .what { font-size: 13px; color: var(--mut); text-transform: capitalize; }
+    .auditlist .why { font-size: 14px; overflow-wrap: anywhere; }
     .danger { border: 1.5px solid var(--hot); padding: 12px; display: flex;
       flex-direction: column; gap: 10px; }
     .danger legend { font: 700 15px var(--font-display); padding: 0 6px; color: var(--hot); }
@@ -425,6 +463,7 @@ export class TeamScreen {
   payLink = '';
   payShap = '';
   closeTyped = '';
+  seasonLabel = '';
   windowHours = 48;
   discreetPush = false;
   weeklyLimit: number | null = 2;
@@ -437,6 +476,15 @@ export class TeamScreen {
   protected readonly joinLabel = signal('Share the link');
   protected readonly roll = signal<RollRow[]>([]);
   protected readonly blockers = signal<string[]>([]);
+  protected readonly audit = signal<AuditRow[]>([]);
+
+  protected async endSeason(): Promise<void> {
+    await this.run(async () => {
+      const n = await this.teams.closeSeason(this.seasonLabel.trim());
+      this.seasonLabel = '';
+      this.message.set(`${n} awards decided. They are on Home.`);
+    });
+  }
 
   protected closeReady(): boolean {
     const name = this.team()?.name ?? '';
@@ -602,6 +650,7 @@ export class TeamScreen {
       this.fillSettings(team);
       await this.loadRoll();
       this.blockers.set(await this.teams.closeBlockers());
+      this.audit.set(await this.teams.audit());
     } catch (e) {
       this.error.set(this.msg(e));
     } finally {

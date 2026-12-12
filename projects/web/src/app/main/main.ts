@@ -320,6 +320,7 @@ export class Main {
       this.feed.set(feed);
       this.tab.set(tab);
       this.disputes.set(disputes);
+      await this.loadNotices();
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not load your home screen.');
     } finally {

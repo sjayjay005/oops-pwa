@@ -98,6 +98,18 @@ describe('Notices', () => {
     expect(el().textContent).toContain('Everyone gets a notification');
   });
 
+  it('lists the notices with who said them', () => {
+    fixture.componentRef.setInput('notices', [
+      notice('n1', 'Meeting moved to Thursday'),
+      notice('n2', 'Bring the braai tongs'),
+    ]);
+    fixture.detectChanges();
+
+    expect(el().querySelectorAll('.list li')).toHaveLength(2);
+    expect(el().textContent).toContain('Meeting moved to Thursday');
+    expect(el().textContent).toContain('Thabo');
+  });
+
   it('says so plainly when there is nothing', () => {
     fixture.detectChanges();
     expect(el().textContent).toContain('Nothing yet');

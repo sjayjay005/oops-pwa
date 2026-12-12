@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { rands } from '../core/fines.service';
 import { PotEntry, TeamService } from '../core/team.service';
 import { SupabaseService } from '../core/supabase.service';
+import { downloadCsv, toCsv } from '../core/csv';
 
 /** PL-1: every rand in and out, with a running balance. */
 @Component({
@@ -42,6 +43,11 @@ import { SupabaseService } from '../core/supabase.service';
 
         <section>
           <h2>{{ entries().length }} entries</h2>
+          @if (entries().length > 0) {
+            <button type="button" class="export" (click)="exportCsv()">
+              Download as a spreadsheet
+            </button>
+          }
           @if (entries().length === 0) {
             <p class="empty">Nothing in or out yet.</p>
           }
@@ -73,6 +79,10 @@ import { SupabaseService } from '../core/supabase.service';
     </main>
   `,
   styles: `
+    .export { align-self: flex-start; min-height: 44px; padding: 0 14px; cursor: pointer;
+      background: none; color: var(--ink); border: 1.5px solid var(--line);
+      font: 700 14px var(--font-display); }
+    .export:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
     .back { color: var(--mut); text-decoration: none; font-size: 15px; }
     h1 { margin: 0; font: 700 var(--h-screen)/1.05 var(--font-display); letter-spacing: -0.01em; }
     h2 { margin: 0 0 8px; font: 600 12px/1.2 var(--font-display); letter-spacing: 0.08em;
@@ -108,6 +118,24 @@ import { SupabaseService } from '../core/supabase.service';
   `,
 })
 export class Ledger {
+
+  protected exportCsv(): void {
+    const rows = [...this.entries()]
+      .reverse()
+      .map((e) => [
+        e.occurred_on,
+        e.direction === 'in' ? 'In' : 'Out',
+        (e.amount_cents / 100).toFixed(2),
+        e.description,
+        e.recorder?.display_name ?? '',
+        e.approver?.display_name ?? '',
+      ]);
+    const csv = toCsv(
+      ['Date', 'Direction', 'Amount (R)', 'What for', 'Recorded by', 'Approved by'],
+      rows,
+    );
+    downloadCsv(`oops-ledger-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+  }
   private readonly teams = inject(TeamService);
   private readonly supabase = inject(SupabaseService);
 
