@@ -5,6 +5,7 @@ import { CommonFine, FineType, FinesService, Member } from '../core/fines.servic
 import { SoundService } from '../core/sound.service';
 import { ShareService } from '../core/share.service';
 import { Meeting, THEMES, Team, TeamService, Theme } from '../core/team.service';
+import { HouseStyle, houseStyleOf, presetFor } from '../core/house-style';
 import { SupabaseService } from '../core/supabase.service';
 import { PhoneField } from '../core/phone-field';
 import { DEFAULT_COUNTRY, isValidPhone, toE164, shareLabelFor } from '../core/phone';
@@ -348,18 +349,31 @@ export class TeamScreen {
     void this.load();
   }
 
-  protected style(): 'workplace' | 'mates' {
-    return this.sharePercent === null && (this.weeklyLimit ?? 0) > 2 ? 'mates' : 'workplace';
+  protected style(): HouseStyle {
+    return houseStyleOf({ weekly: this.weeklyLimit, share: this.sharePercent });
   }
 
-  protected preset(kind: 'workplace' | 'mates'): void {
-    if (kind === 'workplace') {
-      this.weeklyLimit = 2;
-      this.sharePercent = 40;
-      return;
+  /**
+   * Saves on tap, like every other control on this screen. Staging the change
+   * for a Save button further down the page looked like it had worked and then
+   * reverted on the next load.
+   */
+  protected async preset(kind: HouseStyle): Promise<void> {
+    const before = { weekly: this.weeklyLimit, share: this.sharePercent };
+    const next = presetFor(kind);
+    this.weeklyLimit = next.weekly;
+    this.sharePercent = next.share;
+
+    try {
+      await this.teams.setFairPlay(next.weekly, next.share);
+      this.team.set(await this.teams.team());
+      this.sound.tap();
+    } catch (e) {
+      this.weeklyLimit = before.weekly;
+      this.sharePercent = before.share;
+      this.error.set(this.msg(e));
+      this.sound.nope();
     }
-    this.weeklyLimit = 6;
-    this.sharePercent = null;
   }
 
   private asLimit(value: number | null): number | null {
